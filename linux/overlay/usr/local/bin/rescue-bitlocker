@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Unlock a BitLocker volume with its 48-digit recovery key and mount it.
+# Uses cryptsetup's BitLocker support; dislocker is the fallback.
+source /usr/local/lib/rescue/common.sh
+need_root "$@"
+
+dev="$(pick_part "BitLocker volume to unlock" 'BitLocker')" || exit 1
+key="$(whiptail --title BitLocker --inputbox "Recovery key for $dev (48 digits, dashes optional).\nFind it at aka.ms/myrecoverykey or from the owner's IT." 11 74 3>&1 1>&2 2>&3)" || exit 1
+key="$(echo "$key" | tr -cd '0-9')"
+[ ${#key} -eq 48 ] || die "A recovery key has 48 digits; got ${#key}."
+key="$(echo "$key" | sed -E 's/(.{6})/\1-/g; s/-$//')"
+name="bitlk-$(basename "$dev")"
+mode=ro
+whiptail --title BitLocker --yesno "Mount read-write? (Needed to quarantine malware or reset passwords.)\n\nNo = read-only, safest." 10 66 && mode=rw
+
+if printf '%s' "$key" | cryptsetup bitlkOpen --key-file=- "$dev" "$name" 2>/tmp/bitlk.err; then
+  mp="$(mount_part "/dev/mapper/$name" "$mode")" || die "Unlocked but could not mount /dev/mapper/$name"
+else
+  warn "cryptsetup: $(cat /tmp/bitlk.err). Trying dislocker..."
+  mkdir -p "/run/dislocker/$name"
+  dislocker -V "$dev" -p"$key" -- "/run/dislocker/$name" || die "Wrong key, or this BitLocker version is not supported."
+  mp="$RESCUE_MNT/$name"; mkdir -p "$mp"
+  mount -o "loop,$mode" "/run/dislocker/$name/dislocker-file" "$mp" || die "Unlocked but could not mount."
+fi
+say "Unlocked and mounted ($mode) at $mp"
+echo "Other tools (rescue-scan, rescue-winautoruns, rescue-winpass) now list it as /dev/mapper/$name."

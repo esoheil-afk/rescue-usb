@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# Fetch tools that are not in the Ubuntu archive, from their upstream sites.
+# Used twice: at build time (inside the chroot) and on the running stick as `rescue-get-extras`
+# to fill in anything that could not be downloaded during the build.
+# Each item is independent: one failure is recorded and the rest continue.
+set -uo pipefail
+
+DEST=/opt/rescue-extras
+BIN=/usr/local/bin
+STATUS="$DEST/STATUS.txt"
+mkdir -p "$DEST"
+: >"$STATUS.new"
+TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+C="curl -fsSL --retry 2 --connect-timeout 20"
+
+ok()   { echo "OK      $1 $2" | tee -a "$STATUS.new"; }
+fail() { echo "MISSING $1 ($2) - run rescue-get-extras when online" | tee -a "$STATUS.new"; }
+
+# Tag of a GitHub repo's latest release, from the redirect of /releases/latest (no API token needed).
+gh_latest() { $C -o /dev/null -w '%{url_effective}' "https://github.com/$1/releases/latest" | sed 's|.*/tag/||'; }
+
+get_kubectl() {
+  local v; v="$($C https://dl.k8s.io/release/stable.txt)" || return 1
+  $C -o "$TMP/kubectl" "https://dl.k8s.io/release/$v/bin/linux/amd64/kubectl" || return 1
+  echo "$($C "https://dl.k8s.io/release/$v/bin/linux/amd64/kubectl.sha256")  $TMP/kubectl" | sha256sum -c --quiet || return 1
+  install -m755 "$TMP/kubectl" "$BIN/kubectl"; ok kubectl "$v"
+}
+
+get_k9s() {
+  local v; v="$(gh_latest derailed/k9s)" || return 1
+  $C -o "$TMP/k9s.tgz" "https://github.com/derailed/k9s/releases/download/$v/k9s_Linux_amd64.tar.gz" || return 1
+  $C -o "$TMP/k9s.sums" "https://github.com/derailed/k9s/releases/download/$v/checksums.sha256" || return 1
+  (cd "$TMP" && grep ' k9s_Linux_amd64.tar.gz$' k9s.sums | sed 's|k9s_Linux_amd64.tar.gz|k9s.tgz|' | sha256sum -c --quiet) || return 1
+  tar -xzf "$TMP/k9s.tgz" -C "$TMP" k9s && install -m755 "$TMP/k9s" "$BIN/k9s"; ok k9s "$v"
+}
+
+get_kubectx() {
+  local v; v="$(gh_latest ahmetb/kubectx)" || return 1
+  for t in kubectx kubens; do
+    $C -o "$TMP/$t.tgz" "https://github.com/ahmetb/kubectx/releases/download/$v/${t}_${v}_linux_x86_64.tar.gz" || return 1
+    tar -xzf "$TMP/$t.tgz" -C "$TMP" "$t" && install -m755 "$TMP/$t" "$BIN/$t" || return 1
+  done
+  ok kubectx "$v"
+}
+
+get_stern() {
+  local v; v="$(gh_latest stern/stern)" || return 1
+  $C -o "$TMP/stern.tgz" "https://github.com/stern/stern/releases/download/$v/stern_${v#v}_linux_amd64.tar.gz" || return 1
+  tar -xzf "$TMP/stern.tgz" -C "$TMP" stern && install -m755 "$TMP/stern" "$BIN/stern"; ok stern "$v"
+}
+
+get_helm() {
+  local v; v="$(gh_latest helm/helm)" || return 1
+  $C -o "$TMP/helm.tgz" "https://get.helm.sh/helm-$v-linux-amd64.tar.gz" || return 1
+  echo "$($C "https://get.helm.sh/helm-$v-linux-amd64.tar.gz.sha256sum" | cut -d' ' -f1)  $TMP/helm.tgz" | sha256sum -c --quiet || return 1
+  tar -xzf "$TMP/helm.tgz" -C "$TMP" linux-amd64/helm && install -m755 "$TMP/linux-amd64/helm" "$BIN/helm"; ok helm "$v"
+}
+
+get_rustdesk() {
+  command -v dpkg >/dev/null || return 1
+  local v; v="$(gh_latest rustdesk/rustdesk)" || return 1
+  $C -o "$TMP/rustdesk.deb" "https://github.com/rustdesk/rustdesk/releases/download/$v/rustdesk-$v-x86_64.deb" || return 1
+  DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$TMP/rustdesk.deb" >/dev/null || return 1
+  ok rustdesk "$v"
+}
+
+get_yara_rules() {
+  # Florian Roth's signature-base: YARA rules for malware, webshells and hack tools (Detection Rule License 1.1).
+  rm -rf "$TMP/sb"
+  if command -v git >/dev/null && git clone -q --depth 1 https://github.com/Neo23x0/signature-base.git "$TMP/sb" 2>/dev/null; then
+    :
+  else
+    mkdir -p "$TMP/sb"
+    $C -o "$TMP/sb.tgz" "https://github.com/Neo23x0/signature-base/archive/refs/heads/master.tar.gz" || return 1
+    tar -xzf "$TMP/sb.tgz" -C "$TMP/sb" --strip-components=1 || return 1
+  fi
+  [ -d "$TMP/sb/yara" ] || return 1
+  rm -rf "$DEST/signature-base"; mkdir -p "$DEST/signature-base"
+  cp -r "$TMP/sb/yara" "$TMP/sb/LICENSE" "$DEST/signature-base/" 2>/dev/null || cp -r "$TMP/sb/yara" "$DEST/signature-base/"
+  ok yara_rules "$(date +%Y-%m-%d) ($(ls "$DEST/signature-base/yara" | wc -l) rule files)"
+}
+
+get_netbootxyz() {
+  $C -o "$TMP/nbx.efi" https://boot.netboot.xyz/ipxe/netboot.xyz.efi || return 1
+  $C -o "$TMP/nbx.lkrn" https://boot.netboot.xyz/ipxe/netboot.xyz.lkrn || return 1
+  install -m644 "$TMP/nbx.efi" "$DEST/netboot.xyz.efi"; install -m644 "$TMP/nbx.lkrn" "$DEST/netboot.xyz.lkrn"
+  # On the running stick the ISO's boot menu cannot change, so also put netboot.xyz.iso on the
+  # Ventoy stick itself: Ventoy lists it next to the other ISOs.
+  if [ -z "${RESCUE_BUILD:-}" ] && [ -f /usr/local/lib/rescue/common.sh ]; then
+    local stick; stick="$(source /usr/local/lib/rescue/common.sh; report_dir)/.."
+    if [ -f "$stick/RESCUE-USB.tag" ] && $C -o "$TMP/nbx.iso" https://boot.netboot.xyz/ipxe/netboot.xyz.iso; then
+      cp "$TMP/nbx.iso" "$stick/netboot.xyz.iso" && echo "Saved netboot.xyz.iso to the stick: pick it in the Ventoy menu."
+    fi
+  fi
+  ok netbootxyz "$(date +%Y-%m-%d)"
+}
+
+get_clamav_db() {
+  command -v freshclam >/dev/null || return 1
+  mkdir -p /var/lib/clamav && chown clamav:clamav /var/lib/clamav 2>/dev/null
+  freshclam --quiet --stdout || return 1
+  ok clamav_db "$(sigtool --info /var/lib/clamav/daily.c[lv]d 2>/dev/null | awk '/^Build time/{print $3,$4,$5}')"
+}
+
+ITEMS="${*:-kubectl k9s kubectx stern helm rustdesk yara_rules netbootxyz clamav_db}"
+for i in $ITEMS; do
+  echo "--- $i"
+  "get_$i" || fail "$i" "download or checksum failed"
+done
+# Keep earlier OK lines for items not attempted this run.
+if [ -f "$STATUS" ]; then
+  while read -r st name rest; do
+    grep -q " $name " "$STATUS.new" || echo "$st $name $rest" >>"$STATUS.new"
+  done <"$STATUS"
+fi
+mv "$STATUS.new" "$STATUS"
+echo; cat "$STATUS"

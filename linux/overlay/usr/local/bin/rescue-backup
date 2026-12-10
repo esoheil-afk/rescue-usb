@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Copy user data off a Windows or Linux system before changing anything.
+#   rescue-backup --windows   Users\*\{Desktop,Documents,Downloads,Pictures,Music,Videos,Favorites} + browser profiles
+#   rescue-backup --linux     /home, /root and /etc
+source /usr/local/lib/rescue/common.sh
+need_root "$@"
+src="$(pick_part "Partition to back up FROM" 'ntfs|ext|xfs|btrfs|f2fs')" || exit 1
+smp="$(mount_part "$src" ro)" || die "Could not mount $src"
+dst="$(pick_part "Drive to back up TO (external disk)" 'ntfs|exfat|ext|xfs|btrfs|vfat')" || exit 1
+[ "$src" = "$dst" ] && die "Choose a different drive to back up to."
+dmp="$(mount_part "$dst" rw)" || die "Could not mount $dst"
+out="$dmp/rescue-backup/$(hostname -s)-$(basename "$src")-$(date +%Y%m%d-%H%M)"; mkdir -p "$out"
+copy() { rsync -rltD --info=progress2 --no-inc-recursive --exclude 'AppData/Local/Temp/' "$@"; }
+case "${1:---windows}" in
+  --windows)
+    is_windows_root "$smp" || die "No Windows on $src"
+    for u in "$(ipath "$smp" Users)"/*/; do
+      n="$(basename "$u")"; case "$n" in Default|"Default User"|"All Users"|Public) continue ;; esac
+      say "User $n"
+      for f in Desktop Documents Downloads Pictures Music Videos Favorites Contacts OneDrive \
+               'AppData/Roaming/Mozilla/Firefox/Profiles' 'AppData/Local/Google/Chrome/User Data/Default/Bookmarks' \
+               'AppData/Local/Microsoft/Edge/User Data/Default/Bookmarks' 'AppData/Roaming/Microsoft/Signatures'; do
+        p="$(ipath "$u" "${f//\//\\}")" || continue
+        mkdir -p "$out/$n/$(dirname "$f")"; copy "$p" "$out/$n/$(dirname "$f")/"
+      done
+    done ;;
+  --linux)
+    is_linux_root "$smp" || die "No Linux on $src"
+    for f in home root etc; do say "/$f"; copy "$smp/$f" "$out/"; done ;;
+esac
+sync
+du -sh "$out"; echo "Backup in $out"

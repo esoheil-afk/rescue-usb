@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Show disks, partitions, encryption and the installed systems found on them (all read-only).
+source /usr/local/lib/rescue/common.sh
+need_root "$@"
+
+say "Disks and partitions"
+lsblk -o NAME,SIZE,TYPE,FSTYPE,LABEL,MOUNTPOINTS,MODEL -e7
+echo
+say "Installed systems"
+while IFS=$'\t' read -r dev type fs size label; do
+  case "$fs" in
+    BitLocker)   echo "$dev  $size  BitLocker-encrypted -> unlock with rescue-bitlocker (needs the 48-digit recovery key)"; continue ;;
+    crypto_LUKS) echo "$dev  $size  LUKS-encrypted -> unlock with rescue-chroot --unlock-only"; continue ;;
+    LVM2_member|linux_raid_member|swap|zfs_member) echo "$dev  $size  $fs"; continue ;;
+  esac
+  mp="$(mount_part "$dev" ro 2>/dev/null)" || { echo "$dev  $size  $fs  (could not mount)"; continue; }
+  if is_windows_root "$mp"; then
+    sw="$(ipath "$mp" 'Windows\System32\config\SOFTWARE')"
+    name="$(hivexget "$sw" 'Microsoft\Windows NT\CurrentVersion' ProductName 2>/dev/null)"
+    ver="$(hivexget "$sw" 'Microsoft\Windows NT\CurrentVersion' DisplayVersion 2>/dev/null)"
+    build="$(hivexget "$sw" 'Microsoft\Windows NT\CurrentVersion' CurrentBuild 2>/dev/null)"
+    # Windows 11 still reports "Windows 10" in ProductName; build 22000+ is Windows 11.
+    [ "${build:-0}" -ge 22000 ] 2>/dev/null && name="${name/Windows 10/Windows 11}"
+    hib=""; [ -n "$(ipath "$mp" hiberfil.sys)" ] && hib="  (hiberfil.sys present: Fast Startup/hibernation; mount read-only only)"
+    echo "$dev  $size  WINDOWS: ${name:-unknown} ${ver} build ${build}${hib}"
+  elif is_linux_root "$mp"; then
+    echo "$dev  $size  LINUX: $(. "$mp/etc/os-release"; echo "$PRETTY_NAME")"
+  elif [ -d "$mp/EFI" ]; then
+    echo "$dev  $size  EFI system partition: $(ls "$mp/EFI" | tr '\n' ' ')"
+  else
+    echo "$dev  $size  $fs  ${label}"
+  fi
+done < <(list_parts)
+echo
+say "Firmware boot entries"
+efibootmgr 2>/dev/null || echo "(BIOS/legacy boot, or no EFI variables)"
+echo
+echo "Partitions were mounted read-only under $RESCUE_MNT."

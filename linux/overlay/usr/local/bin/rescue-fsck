@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Check and repair a file system that is not mounted.
+source /usr/local/lib/rescue/common.sh
+need_root "$@"
+dev="$(pick_part "File system to check" 'ext|xfs|btrfs|f2fs|vfat|exfat|ntfs|hfs|jfs')" || exit 1
+mountpoint -q "$RESCUE_MNT/$(basename "$dev")" && umount "$RESCUE_MNT/$(basename "$dev")"
+findmnt -S "$dev" >/dev/null && die "$dev is mounted; unmount it first."
+fs="$(fstype "$dev")"
+whiptail --yesno "Check $dev ($fs)? Repairs can lose data on a failing disk: image it first (Disks > ddrescue) if it has bad sectors.\n\nRead-only check first, then you are asked before repairing." 12 74 || exit 0
+case "$fs" in
+  ext2|ext3|ext4) e2fsck -fn "$dev"; whiptail --yesno "Repair now?" 7 40 && e2fsck -fy "$dev" ;;
+  xfs)   xfs_repair -n "$dev"; whiptail --yesno "Repair now?" 7 40 && xfs_repair "$dev" ;;
+  btrfs) btrfs check --readonly "$dev"; echo "Btrfs: prefer 'btrfs scrub' on a mounted fs; 'btrfs check --repair' is a last resort." ;;
+  f2fs)  fsck.f2fs "$dev"; whiptail --yesno "Repair now?" 7 40 && fsck.f2fs -f "$dev" ;;
+  vfat)  fsck.vfat -n "$dev"; whiptail --yesno "Repair now?" 7 40 && fsck.vfat -a "$dev" ;;
+  exfat) fsck.exfat -n "$dev"; whiptail --yesno "Repair now?" 7 40 && fsck.exfat -y "$dev" ;;
+  ntfs)  ntfsfix -n "$dev"; echo; echo "ntfsfix only fixes basic problems and clears the dirty flag. For a real repair run chkdsk /f from PhoenixPE."
+         whiptail --yesno "Run ntfsfix (clears the journal and dirty flag)?" 8 60 && ntfsfix "$dev" ;;
+  *) fsck -n "$dev" ;;
+esac

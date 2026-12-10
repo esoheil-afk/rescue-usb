@@ -1,0 +1,90 @@
+name: Build Rescue Linux ISO
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish the ISO as a GitHub release"
+        type: boolean
+        default: true
+  push:
+    tags: ["v*"]
+  schedule:
+    - cron: "17 6 1 * *"   # monthly rebuild so packages, rules and tools stay current
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-iso
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space on the runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo docker image prune -af >/dev/null 2>&1 || true
+          df -h /
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq debootstrap squashfs-tools xorriso mtools dosfstools
+
+      - name: Build
+        env:
+          # The ClamAV database (~250 MB) is left out so the ISO stays under GitHub's 2 GiB
+          # release-file limit; the stick downloads it on first use and keeps a copy.
+          EXTRAS: "kubectl k9s kubectx stern helm rustdesk yara_rules netbootxyz"
+        run: |
+          sudo --preserve-env=EXTRAS WORK="$RUNNER_TEMP/work" OUT="$GITHUB_WORKSPACE/out" ./linux/build.sh
+          ls -l out
+
+      - name: Split the ISO if it is over the 2 GiB release-file limit
+        run: |
+          cd out
+          iso=$(ls rescue-linux-*.iso)
+          if [ "$(stat -c %s "$iso")" -gt 2000000000 ]; then
+            split -b 1900M -d -a 1 "$iso" "$iso.part"
+            rm "$iso"
+            echo "ISO split into parts; join them before use (see the release notes)."
+          fi
+          ls -l
+
+      - name: Keep the build as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rescue-linux-iso
+          path: out/
+          retention-days: 14
+          compression-level: 0
+
+      - name: Publish release
+        if: github.event_name == 'schedule' || startsWith(github.ref, 'refs/tags/') || inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd out
+          ver=$(ls rescue-linux-*.iso* | head -1 | sed -E 's/rescue-linux-([0-9.]+)-amd64.*/\1/')
+          tag="${GITHUB_REF_NAME}"
+          case "$GITHUB_REF" in refs/tags/*) ;; *) tag="build-$ver-$GITHUB_RUN_NUMBER" ;; esac
+          {
+            echo "Rescue Linux $ver, built by GitHub Actions run $GITHUB_RUN_NUMBER."
+            echo
+            echo "Check the download: compare its SHA256 with the .sha256 file."
+            echo "If the ISO was split into .part files, join them first:"
+            echo "  Windows (PowerShell): cmd /c \"copy /b <name>.iso.part0 + <name>.iso.part1 <name>.iso\""
+            echo "  Linux/macOS: cat <name>.iso.part* > <name>.iso"
+            echo
+            echo '```'
+            cat BUILD-NOTES.txt
+            echo '```'
+          } > notes.md
+          gh release create "$tag" --title "Rescue Linux $ver" --notes-file notes.md \
+            rescue-linux-*.iso* BUILD-NOTES.txt

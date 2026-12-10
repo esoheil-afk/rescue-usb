@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Reset/unlock local Windows accounts, or edit the offline registry, with chntpw.
+#   rescue-winpass             account tool (clear password, unlock, make admin)
+#   rescue-winpass --registry  interactive registry editor on SOFTWARE, SYSTEM or a user's NTUSER.DAT
+# Microsoft accounts (sign-in with an email) cannot be reset offline: reset them at account.live.com.
+source /usr/local/lib/rescue/common.sh
+need_root "$@"
+
+dev="$(pick_part "Windows partition" 'ntfs')" || exit 1
+mp="$(mount_part "$dev" rw)" || die "Could not mount $dev"
+touch "$mp/.rescue-w" 2>/dev/null && rm -f "$mp/.rescue-w" || die "$dev is read-only (Windows hibernated or Fast Startup). Shut Windows down fully, or run chkdsk from PhoenixPE."
+is_windows_root "$mp" || die "No Windows installation on $dev."
+cfg="$(ipath "$mp" 'Windows\System32\config')"
+bk="$(dirname "$(new_report x)")/registry-backup"
+mkdir -p "$bk"; cp -a "$cfg/SAM" "$cfg/SYSTEM" "$cfg/SOFTWARE" "$cfg/SECURITY" "$bk/" 2>/dev/null
+say "Registry hives backed up to $bk"
+
+if [ "${1:-}" = --registry ]; then
+  c=$(whiptail --menu "Hive to edit" 14 60 5 SOFTWARE "machine software" SYSTEM "services, drivers" \
+      $(for u in "$(ipath "$mp" Users)"/*/; do n=$(basename "$u"); [ -f "$u/NTUSER.DAT" ] && echo "$n" "user $n"; done) 3>&1 1>&2 2>&3) || exit 0
+  case $c in SOFTWARE|SYSTEM) hive="$cfg/$c" ;; *) hive="$(ipath "$mp" "Users\\$c\\NTUSER.DAT")"; cp -a "$hive" "$bk/NTUSER-$c.DAT" ;; esac
+  echo "chntpw registry editor: 'ls', 'cd <key>', 'cat <value>', 'ed <value>', 'q' to quit (then y to save)."
+  chntpw -e "$hive"
+else
+  echo "Accounts in this Windows:"
+  chntpw -l "$cfg/SAM"
+  read -rp "User name (or RID like 0x3e9) to change: " u
+  echo "In the next menu: 1 = clear password, 2 = unlock and enable, 3 = make administrator, q = quit (then y to save)."
+  chntpw -u "$u" "$cfg/SAM"
+fi
+sync
+echo "Done. If Windows has BitLocker or the account is a Microsoft account, see the notes at the top of this script."

@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Look up startup files online by SHA256 (the hash leaves the machine; the file never does).
+#   CIRCL hashlookup (no key): is the file a known, published file (NSRL and vendor sets)?
+#   VirusTotal (free API key, optional): how many engines detect it?
+# Uses the newest autoruns CSV in the report folder (run rescue-winautoruns first).
+source /usr/local/lib/rescue/common.sh
+need_root "$@"
+online || die "No network. Connect first (menu 1)."
+
+csv="$(ls -t "$(report_dir)"/*/autoruns-*.csv 2>/dev/null | head -1)"
+[ -n "$csv" ] || die "No startup report found. Run rescue-winautoruns first."
+key="${VT_API_KEY:-}"
+if [ -z "$key" ]; then
+  key="$(whiptail --title VirusTotal --passwordbox "Optional: paste a VirusTotal API key (free account).\nLeave empty to use only CIRCL hashlookup." 10 70 3>&1 1>&2 2>&3)" || key=""
+fi
+out="${csv%.csv}-hashcheck.txt"
+say "Checking hashes from $csv"
+python3 - "$csv" "$key" <<'EOF' | tee "$out"
+import csv, json, sys, time, urllib.request
+rows = [r for r in csv.DictReader(open(sys.argv[1])) if r.get("sha256")]
+key = sys.argv[2]
+seen = {}
+for r in rows:
+    h = r["sha256"]
+    if h in seen:
+        continue
+    seen[h] = 1
+    known = "?"
+    try:
+        req = urllib.request.Request(f"https://hashlookup.circl.lu/lookup/sha256/{h}", headers={"accept": "application/json"})
+        with urllib.request.urlopen(req, timeout=15) as f:
+            d = json.load(f)
+            known = "known file: " + (d.get("FileName") or d.get("ProductName") or "yes")
+    except urllib.error.HTTPError as e:
+        known = "not in CIRCL" if e.code == 404 else f"CIRCL error {e.code}"
+    except Exception as e:
+        known = f"CIRCL error {e.__class__.__name__}"
+    vt = ""
+    if key:
+        try:
+            req = urllib.request.Request(f"https://www.virustotal.com/api/v3/files/{h}", headers={"x-apikey": key})
+            with urllib.request.urlopen(req, timeout=20) as f:
+                s = json.load(f)["data"]["attributes"]["last_analysis_stats"]
+                vt = f"  VirusTotal: {s.get('malicious',0)} malicious / {sum(s.values())} engines"
+        except urllib.error.HTTPError as e:
+            vt = "  VirusTotal: never seen" if e.code == 404 else f"  VirusTotal error {e.code}"
+        time.sleep(15)   # free API: 4 lookups per minute
+    flag = "  <-- FLAGGED: " + r["flags"] if r.get("flags") else ""
+    print(f"{r['name'][:40]:40} {known[:40]:40}{vt}{flag}\n    {r['file']}")
+EOF
+echo; echo "Saved: $out"

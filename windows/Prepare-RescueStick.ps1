@@ -1,0 +1,123 @@
+#Requires -Version 5.1
+<#
+.SYNOPSIS
+    Fill a Ventoy USB stick for the rescue kit, or refresh it before a job.
+
+.DESCRIPTION
+    Run on the build PC after Ventoy is installed on the stick (Ventoy2Disk does that, and wipes the stick).
+    This script never formats or partitions anything. It:
+      - marks the stick with RESCUE-USB.tag so Run-MSERT.cmd inside PhoenixPE can find it
+      - creates Tools\ and Tools\logs\
+      - downloads a fresh Microsoft Safety Scanner into Tools\ and checks its Microsoft signature
+      - copies a new PhoenixPE ISO under a dated name, keeping the older ones (it deletes nothing)
+      - copies the ESET SysRescue Live ISO and the Rescue Linux ISO if given
+      - writes <iso>.sha256 next to each ISO it copies, and Tools\stick-manifest.txt (files, sizes, SHA256, msert version)
+
+.EXAMPLE
+    # First fill, after a new PhoenixPE build:
+    .\Prepare-RescueStick.ps1 -Drive E: -PhoenixIso C:\PhoenixPE\Workbench\PhoenixPE\ISO\PhoenixPE.iso -EsetIso D:\Downloads\eset_sysrescue_live_enu.iso -LinuxIso D:\Downloads\rescue-linux-2026.12.10-amd64.iso
+
+.EXAMPLE
+    # Before each job: just refresh the Safety Scanner (it expires after 10 days)
+    .\Prepare-RescueStick.ps1 -Drive E:
+#>
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][ValidatePattern('^[A-Za-z]:?$')][string]$Drive,
+    [string]$PhoenixIso,
+    [string]$EsetIso,
+    [string]$LinuxIso,
+    [switch]$SkipMsert,
+    [switch]$Force   # skip the "is this really the Ventoy stick?" check
+)
+
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is far faster without the progress bar
+$letter = $Drive.TrimEnd(':').ToUpper()
+$root = "${letter}:\"
+
+# --- Check that this is the right stick -------------------------------------------------------------
+$vol = Get-Volume -DriveLetter $letter -ErrorAction SilentlyContinue
+if (-not $vol) { throw "Drive ${letter}: not found." }
+if ($letter -eq $env:SystemDrive.TrimEnd(':')) { throw "${letter}: is the system drive." }
+$disk = Get-Partition -DriveLetter $letter | Get-Disk
+$isUsb = $disk.BusType -eq 'USB'
+$looksVentoy = $vol.FileSystemLabel -eq 'Ventoy' -or (Test-Path (Join-Path $root 'ventoy')) -or (Test-Path (Join-Path $root 'RESCUE-USB.tag'))
+Write-Host ("Drive {0}: label '{1}', {2:N1} GB, {3}, bus {4}" -f $letter, $vol.FileSystemLabel, ($vol.Size / 1GB), $vol.FileSystem, $disk.BusType)
+if (-not $Force -and -not ($isUsb -and $looksVentoy)) {
+    throw "${letter}: does not look like the Ventoy rescue stick (expected a USB disk labelled 'Ventoy'). Use -Force if you are sure."
+}
+
+# --- Layout ------------------------------------------------------------------------------------------
+$tools = Join-Path $root 'Tools'
+$logs  = Join-Path $tools 'logs'
+foreach ($d in $tools, $logs) { if (-not (Test-Path $d)) { New-Item -ItemType Directory -Path $d | Out-Null } }
+$tag = Join-Path $root 'RESCUE-USB.tag'
+if (-not (Test-Path $tag)) {
+    Set-Content -Path $tag -Encoding ASCII -Value "Rescue USB marker. Run-MSERT.cmd in PhoenixPE looks for this file. Do not delete."
+}
+
+# --- Microsoft Safety Scanner ------------------------------------------------------------------------
+$msertVersion = 'not refreshed'
+if (-not $SkipMsert) {
+    $url = 'https://go.microsoft.com/fwlink/?LinkId=212732'   # x64
+    $tmp = Join-Path $tools 'msert.new'
+    $dst = Join-Path $tools 'msert.exe'
+    Write-Host 'Downloading Microsoft Safety Scanner (about 200 MB)...'
+    Invoke-WebRequest -Uri $url -OutFile $tmp -UseBasicParsing
+    $sig = Get-AuthenticodeSignature -FilePath $tmp
+    if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
+        Remove-Item $tmp -Force
+        throw "Downloaded msert.exe failed the signature check ($($sig.Status), $($sig.SignerCertificate.Subject))."
+    }
+    Move-Item -Path $tmp -Destination $dst -Force
+    $msertVersion = (Get-Item $dst).VersionInfo.FileVersion
+    Write-Host "msert.exe $msertVersion, signed by Microsoft. Good for 10 days from Microsoft's release."
+}
+
+# --- ISOs --------------------------------------------------------------------------------------------
+function Copy-Iso([string]$Source, [string]$TargetName) {
+    if (-not (Test-Path $Source)) { throw "ISO not found: $Source" }
+    $target = Join-Path $root $TargetName
+    $free = (Get-Volume -DriveLetter $letter).SizeRemaining
+    $size = (Get-Item $Source).Length
+    if ($size -gt $free) { throw ("Not enough space on {0}: for {1}: need {2:N1} GB, have {3:N1} GB." -f $letter, $TargetName, ($size/1GB), ($free/1GB)) }
+    Write-Host "Copying $TargetName ..."
+    Copy-Item -Path $Source -Destination $target -Force
+    $a = (Get-FileHash $Source -Algorithm SHA256).Hash
+    $b = (Get-FileHash $target -Algorithm SHA256).Hash
+    if ($a -ne $b) { throw "Copy of $TargetName does not match the source (SHA256 differs). Try another USB port or stick." }
+    Set-Content -Path "$target.sha256" -Value "$b  $TargetName" -Encoding ASCII
+}
+
+if ($PhoenixIso) {
+    $name = 'PhoenixPE-{0:yyyy-MM-dd}.iso' -f (Get-Item $PhoenixIso).LastWriteTime
+    Copy-Iso $PhoenixIso $name
+    $all = Get-ChildItem -Path $root -Filter 'PhoenixPE-*.iso' | Sort-Object Name
+    if ($all.Count -gt 2) {
+        Write-Warning ("{0} PhoenixPE ISOs on the stick. Once {1} passes a real-hardware boot, delete all but it and the previous one:" -f $all.Count, $name)
+        $all | ForEach-Object { Write-Warning "  $($_.Name)" }
+    }
+}
+if ($EsetIso) { Copy-Iso $EsetIso (Split-Path $EsetIso -Leaf) }
+if ($LinuxIso) { Copy-Iso $LinuxIso (Split-Path $LinuxIso -Leaf) }   # rescue-linux-YYYY.MM.DD-amd64.iso keeps its dated name
+
+# --- Manifest ----------------------------------------------------------------------------------------
+$manifest = Join-Path $tools 'stick-manifest.txt'
+$lines = @(
+    ("Rescue stick manifest - written {0:yyyy-MM-dd HH:mm} on {1}" -f (Get-Date), $env:COMPUTERNAME),
+    "Microsoft Safety Scanner: $msertVersion",
+    ""
+)
+$lines += Get-ChildItem -Path $root -Recurse -File -Include *.iso, *.exe |
+    Where-Object { $_.FullName -notmatch '\\ventoy\\' } |
+    ForEach-Object {
+        # ISO hashes come from the .sha256 file written at copy time; re-hashing GBs on each refresh is slow on USB.
+        $side = "$($_.FullName).sha256"
+        $h = if ($_.Extension -eq '.exe') { (Get-FileHash $_.FullName -Algorithm SHA256).Hash }
+             elseif (Test-Path $side) { ((Get-Content $side -TotalCount 1) -split '\s+')[0] }
+             else { '(not copied by this script; no hash)' }
+        "{0,-45} {1,8:N0} MB  {2:yyyy-MM-dd}  {3}" -f $_.FullName.Substring(3), ($_.Length/1MB), $_.LastWriteTime, $h }
+Set-Content -Path $manifest -Value $lines -Encoding UTF8
+Write-Host "`nDone. Manifest: $manifest"
+Get-Content $manifest | Write-Host

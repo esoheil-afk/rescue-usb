@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Offline rootkit and persistence check of an installed Linux (not the running live system).
+source /usr/local/lib/rescue/common.sh
+need_root "$@"
+
+dev="$(pick_part "Linux root partition to check" 'ext|xfs|btrfs|f2fs')" || exit 1
+r="$(mount_part "$dev" ro)" || die "Could not mount $dev"
+is_linux_root "$r" || die "$dev does not look like a Linux root file system."
+rep="$(new_report linuxcheck-$(basename "$dev").txt)"
+{
+  echo "$RESCUE_TITLE - Linux check of $dev ($(. "$r/etc/os-release"; echo "$PRETTY_NAME")) at $(date)"
+  echo; echo "### chkrootkit (offline mode)"
+  chkrootkit -r "$r" 2>&1 | grep -vE 'not (found|infected|tested)|nothing found|no suspect|^Checking .*(not|nothing)' || true
+  echo; echo "### Preloaded libraries (/etc/ld.so.preload should normally not exist)"
+  cat "$r/etc/ld.so.preload" 2>/dev/null || echo "(none)"
+  echo; echo "### Users with UID 0 or a login shell"
+  awk -F: '$3==0 || $7 !~ /(nologin|false|sync|halt|shutdown)$/ {print}' "$r/etc/passwd"
+  echo; echo "### SSH authorized_keys"
+  for f in "$r"/root/.ssh/authorized_keys* "$r"/home/*/.ssh/authorized_keys*; do [ -f "$f" ] && { echo "== ${f#$r}"; cat "$f"; }; done
+  echo; echo "### Cron jobs"
+  for f in "$r"/etc/crontab "$r"/etc/cron.d/* "$r"/var/spool/cron/crontabs/* "$r"/var/spool/cron/*; do
+    [ -f "$f" ] && { echo "== ${f#$r}"; grep -vE '^\s*(#|$)' "$f"; }
+  done
+  echo; echo "### systemd units not owned by a package (custom or added later)"
+  owned="$(mktemp)"
+  cat "$r"/var/lib/dpkg/info/*.list 2>/dev/null >"$owned"
+  for f in "$r"/etc/systemd/system/*.service "$r"/etc/systemd/system/*/*.service "$r"/lib/systemd/system/*.service "$r"/usr/lib/systemd/system/*.service; do
+    [ -f "$f" ] && [ ! -L "$f" ] || continue
+    p="${f#$r}"; grep -qxF "$p" "$owned" || echo "$p: $(grep -m1 '^ExecStart=' "$f")"
+  done
+  rm -f "$owned"
+  echo; echo "### Executables changed in the last 14 days in system paths"
+  find "$r"/usr/bin "$r"/usr/sbin "$r"/bin "$r"/sbin "$r"/usr/local/bin "$r"/etc -xdev -type f -perm -u+x -mtime -14 2>/dev/null | sed "s|^$r||" | head -100
+  echo; echo "### Executables in temp folders"
+  find "$r"/tmp "$r"/var/tmp "$r"/dev/shm -xdev -type f -perm -u+x 2>/dev/null | sed "s|^$r||"
+  echo; echo "### Packaged files whose checksum changed (Debian/Ubuntu only; slow)"
+  if [ -d "$r/var/lib/dpkg" ] && command -v debsums >/dev/null; then debsums -cs --root="$r" 2>/dev/null | head -100
+  elif [ -d "$r/var/lib/rpm" ]; then echo "RPM system: run 'rpm -Va' inside rescue-chroot."
+  else echo "(debsums not available)"; fi
+} 2>&1 | tee "$rep"
+echo; echo "Saved: $rep"
+echo "For a malware signature scan of this system too: rescue-scan --quick $dev"

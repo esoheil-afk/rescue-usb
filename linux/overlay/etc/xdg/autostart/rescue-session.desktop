@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Rescue session setup
+Exec=/usr/local/lib/rescue/session-setup.sh
+OnlyShowIn=XFCE;
+NoDisplay=true

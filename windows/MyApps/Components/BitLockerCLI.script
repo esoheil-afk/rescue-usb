@@ -1,0 +1,34 @@
+[License]
+//////////////////////////////////////////////////////////////////////////////////////////////////////////
+//
+// Custom script for the PhoenixPE rescue USB.
+// Adds the manage-bde command line tool so a BitLocker drive can be unlocked with
+//   manage-bde -unlock C: -RecoveryPassword <48-digit key>
+// PhoenixPE already adds the Explorer "Unlock Drive" dialog (bdeunlock.exe) in 001-Explorer.script.
+//
+//////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+[Main]
+Title=BitLocker command line (manage-bde)
+Description=Adds manage-bde.exe and its BitLocker libraries from Install.wim.
+Author=Rescue USB project
+Level=4
+Selected=True
+Mandatory=False
+Version=1.0.0.0
+Date=2026-12-10
+
+[Process]
+Echo,"Processing %ScriptTitle%..."
+// Missing files only log a WimExtract warning (see RequireFileEx in PhoenixAPI.script),
+// so listing a library a given Windows build lacks is harmless. Check the build log.
+RequireFileEx,AppendList,\Windows\System32\manage-bde.exe
+RequireFileEx,AppendList,\Windows\System32\manage-bde.wsf,NOMUI
+RequireFileEx,AppendList,\Windows\System32\fveapi.dll
+RequireFileEx,AppendList,\Windows\System32\fveapibase.dll
+RequireFileEx,AppendList,\Windows\System32\fvecerts.dll
+RequireFileEx,AppendList,\Windows\System32\fveui.dll
+RequireFileEx,AppendList,\Windows\System32\fvewiz.dll
+RequireFileEx,AppendList,\Windows\System32\bdeunlock.exe
+RequireFileEx,ExtractList
+If,Not,ExistFile,"%TargetSystem32%\manage-bde.exe",Echo,"WARNING: manage-bde.exe was not extracted. Check the build log.",Warn

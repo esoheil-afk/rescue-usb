@@ -1,0 +1,8 @@
+# Build output and work folders (the ISO is published as a GitHub release, not committed)
+linux/out/
+linux/work/
+out/
+work/
+*.iso
+*.iso.part*
+__pycache__/

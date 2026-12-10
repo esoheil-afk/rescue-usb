@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Check Windows UEFI boot files and restore what can be restored from Linux.
+# Restores EFI\Microsoft\Boot files from the Windows folder and the firmware boot entry.
+# It cannot rebuild a missing or broken BCD store: that needs bcdboot (PhoenixPE or Windows install media).
+source /usr/local/lib/rescue/common.sh
+need_root "$@"
+
+[ -d /sys/firmware/efi ] || die "This PC booted in BIOS/legacy mode. For BIOS Windows boot repair use PhoenixPE (bootrec / Bootice)."
+win="$(pick_part "Windows partition" 'ntfs')" || exit 1
+wmp="$(mount_part "$win" ro)" || die "Could not mount $win"
+is_windows_root "$wmp" || die "No Windows on $win"
+esp="$(lsblk -rpno NAME,PARTTYPE | awk 'tolower($2)=="c12a7328-f81f-11d2-ba4b-00a0c93ec93b"{print $1; exit}')"
+[ -n "$esp" ] || die "No EFI system partition found on any disk."
+emp="$RESCUE_MNT/esp-$(basename "$esp")"; mkdir -p "$emp"
+mountpoint -q "$emp" || mount "$esp" "$emp"
+
+say "EFI system partition $esp mounted at $emp"
+src="$(ipath "$wmp" 'Windows\Boot\EFI')"
+bm="$(ipath "$emp" 'EFI\Microsoft\Boot\bootmgfw.efi')"
+bcd="$(ipath "$emp" 'EFI\Microsoft\Boot\BCD')"
+echo "Windows boot manager on ESP: ${bm:-MISSING}"
+echo "BCD store on ESP:            ${bcd:-MISSING}"
+echo "Source files in Windows:     ${src:-MISSING}"
+echo
+efibootmgr -v | grep -i -E 'windows|bootmgfw' || echo "No Windows Boot Manager entry in firmware."
+echo
+
+if [ -n "$src" ] && whiptail --yesno "Copy fresh Windows boot manager files from $win\\Windows\\Boot\\EFI to the ESP?\n\nThe BCD store is kept. Existing files are backed up to EFI/Microsoft/Boot.rescue-backup." 12 74; then
+  dst="$emp/EFI/Microsoft/Boot"; mkdir -p "$dst"
+  [ -d "$dst" ] && cp -a "$dst" "$emp/EFI/Microsoft/Boot.rescue-backup-$(date +%s)"
+  cp -r "$src"/. "$dst"/
+  mkdir -p "$emp/EFI/Boot"
+  [ -f "$emp/EFI/Boot/bootx64.efi" ] || cp "$dst/bootmgfw.efi" "$emp/EFI/Boot/bootx64.efi"
+  say "Boot files copied."
+fi
+if ! efibootmgr | grep -qi 'Windows Boot Manager' && whiptail --yesno "Add a 'Windows Boot Manager' firmware entry?" 8 60; then
+  disk="/dev/$(lsblk -no PKNAME "$esp")"; part="$(cat /sys/class/block/$(basename "$esp")/partition)"
+  efibootmgr -c -d "$disk" -p "$part" -L "Windows Boot Manager" -l '\EFI\Microsoft\Boot\bootmgfw.efi'
+fi
+sync
+[ -z "$bcd" ] && warn "The BCD store is missing. Boot PhoenixPE and run: bcdboot C:\\Windows /s <ESP letter>: /f UEFI"
+echo "Done."

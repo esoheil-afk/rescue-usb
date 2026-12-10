@@ -1,0 +1,43 @@
+# Packages for the rescue image (Ubuntu 26.04 LTS). Installed with --no-install-recommends.
+# A name not found in the archive is reported in /root/missing-packages.txt and skipped.
+
+# --- Live system and boot ------------------------------------------------------
+linux-generic casper initramfs-tools systemd-sysv systemd-resolved systemd-timesyncd dbus udev kbd sudo
+locales tzdata console-setup keyboard-configuration laptop-detect ca-certificates gnupg bash-completion less file
+shim-signed grub-efi-amd64-signed grub-common memtest86+
+intel-microcode amd64-microcode linux-firmware
+
+# --- Desktop (XFCE, auto-login) -------------------------------------------------
+xserver-xorg-core xserver-xorg-video-all xserver-xorg-input-all x11-xserver-utils xinit
+lightdm lightdm-gtk-greeter xfce4 xfce4-terminal xfce4-whiskermenu-plugin xfce4-screenshooter xfce4-taskmanager
+xfce4-notifyd thunar thunar-volman gvfs gvfs-backends udisks2 polkitd pkexec lxpolkit
+adwaita-icon-theme elementary-xfce-icon-theme greybird-gtk-theme fonts-dejavu-core fonts-noto-core dbus-x11 at-spi2-core
+mousepad ristretto evince galculator xarchiver onboard zenity yad whiptail dialog xdg-utils falkon
+
+# --- Network: wired, Wi-Fi, mobile; drivers come from the kernel + linux-firmware
+network-manager network-manager-gnome wpasupplicant iw wireless-regdb rfkill modemmanager usb-modeswitch
+openssh-client openssh-server curl wget aria2 rsync rclone sshfs lftp filezilla
+nmap arp-scan tcpdump wireshark tshark mtr-tiny iperf3 traceroute bind9-dnsutils whois ethtool netcat-openbsd socat iftop nethogs
+remmina remmina-plugin-rdp remmina-plugin-vnc x11vnc cifs-utils smbclient
+
+# --- Antivirus / malware / rootkits ---------------------------------------------
+clamav clamav-freshclam clamtk yara python3-yara python3-pefile osslsigncode rkhunter chkrootkit unhide lynis
+
+# --- Windows: registry, passwords, BitLocker, boot, WIM ------------------------
+chntpw libhivex-bin libwin-hivex-perl python3-hivex debsums regripper dislocker ntfs-3g wimtools efibootmgr mokutil os-prober grub-pc-bin grub-efi-amd64-bin
+
+# --- Disks, partitions, file systems ------------------------------------------
+gparted gnome-disk-utility parted gdisk fdisk dosfstools exfatprogs mtools btrfs-progs xfsprogs e2fsprogs f2fs-tools
+hfsprogs jfsutils zfsutils-linux lvm2 mdadm cryptsetup kpartx squashfs-tools qemu-utils
+smartmontools gsmartcontrol nvme-cli hdparm sdparm baobab ncdu qdirstat nwipe
+
+# --- Backup, imaging, recovery, forensics --------------------------------------
+clonezilla partclone fsarchiver gddrescue ddrescueview safecopy testdisk foremost scalpel ext4magic extundelete
+sleuthkit guymager ewf-tools dc3dd dcfldd
+
+# --- Hardware info and testing --------------------------------------------------
+lshw hwinfo inxi dmidecode pciutils usbutils lm-sensors i2c-tools stress-ng memtester hardinfo2 cpu-x mesa-utils edid-decode fwupd acpi
+
+# --- General tools ----------------------------------------------------------------
+vim nano htop btop tmux mc git python3 python3-pip python3-venv jq ripgrep fd-find 7zip unzip zip unar
+pv lsof strace psmisc keepassxc ansible zstd

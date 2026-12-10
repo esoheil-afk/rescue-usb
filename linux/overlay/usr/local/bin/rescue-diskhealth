@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# SMART / NVMe health summary for every disk, saved to the report folder.
+source /usr/local/lib/rescue/common.sh
+need_root "$@"
+rep="$(new_report disk-health.txt)"
+for d in $(lsblk -dpno NAME,TYPE | awk '$2=="disk"{print $1}' | grep -vE 'loop|zram|sr'); do
+  echo "=================================================================="
+  echo "$d  $(lsblk -dno SIZE,MODEL,SERIAL "$d")"
+  smartctl -H -i -A "$d" 2>&1 | grep -E 'overall-health|SMART Health|Model|Serial|Power_On_Hours|Reallocated_Sector|Pending_Sector|Offline_Uncorrectable|CRC_Error|Wear_Leveling|Percentage Used|Available Spare|Media and Data Integrity|Power On Hours|Temperature' || echo "  no SMART data (USB adapter? try: smartctl -d sat -a $d)"
+done 2>&1 | tee "$rep"
+cat <<'EOF' | tee -a "$rep"
+
+How to read it: FAILED health, any Reallocated/Pending/Uncorrectable sectors above 0 and growing,
+or NVMe "Percentage Used" near 100% / "Media and Data Integrity Errors" above 0 mean: back up now.
+EOF
+echo "Saved: $rep"

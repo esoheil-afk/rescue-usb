@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Find network cards (wired, Wi-Fi) and say whether a driver and its firmware loaded.
+# The kernel and linux-firmware already contain drivers for almost every NIC and Wi-Fi chip;
+# this shows the odd one out and what to do about it.
+source /usr/local/lib/rescue/common.sh
+
+say "Network devices (PCI)"
+lspci -nnk | awk '/Ethernet|Network|Wireless/{show=1; print; next} show&&/^\t/{print; next} {show=0}'
+echo
+say "Network devices (USB)"
+lsusb | grep -iE 'ethernet|wireless|wlan|802\.11|network|realtek|mediatek|ralink|atheros|intel.*wi|broadcom' || echo "(none recognised)"
+echo
+say "Interfaces the system can use"
+for i in /sys/class/net/*; do
+  n=${i##*/}; [ "$n" = lo ] && continue
+  printf '%-14s %-10s driver %s\n' "$n" "$(cat "$i/operstate")" "$(basename "$(readlink -f "$i/device/driver" 2>/dev/null)")"
+done
+echo
+say "Wi-Fi radio switches"
+rfkill list 2>/dev/null || true
+echo
+say "Firmware the kernel could not find"
+journalctl -k -b --no-pager 2>/dev/null | grep -iE 'firmware.*(fail|not found|missing)|direct firmware load' | tail -15 || true
+cat <<'EOF'
+
+If a card has no "Kernel driver in use" line:
+  - Blocked Wi-Fi above: press the laptop's Wi-Fi key, or run: rfkill unblock all
+  - Use a USB Ethernet adapter or phone USB tethering: both work without extra drivers.
+  - Broadcom BCM43xx Wi-Fi needs the proprietary "wl" driver, which is not on this image.
+EOF

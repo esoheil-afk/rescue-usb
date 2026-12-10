@@ -1,0 +1,142 @@
+#!/usr/bin/env bash
+# Offline malware scan of an installed Windows or Linux with ClamAV and YARA.
+#   rescue-scan --update            update ClamAV signatures and YARA rules
+#   rescue-scan --quick [device]    startup items, user profiles, temp and download folders
+#   rescue-scan --full  [device]    the whole partition
+# Findings can be moved into a password-protected 7z (password: infected) on the stick.
+source /usr/local/lib/rescue/common.sh
+need_root "$@"
+
+RULES_SRC=/opt/rescue-extras/signature-base/yara
+RULES_BIN=/var/lib/rescue/yara-rules.yarc
+
+update() {
+  online || warn "No network: signatures cannot be updated. Connect first (menu 1)."
+  say "Updating ClamAV signatures..."
+  systemctl stop clamav-freshclam 2>/dev/null
+  if freshclam --stdout; then
+    # Keep a copy on the stick so scans work on PCs with no network.
+    local sdb; sdb="$(report_dir)/../clamav-db"
+    mkdir -p "$sdb" 2>/dev/null && cp -u /var/lib/clamav/*.c[lv]d "$sdb/" 2>/dev/null && echo "Signatures saved to the stick ($sdb)."
+  else
+    warn "freshclam failed; scanning with the signatures already available."
+  fi
+  say "Updating YARA rules (signature-base)..."
+  rescue-get-extras yara_rules || warn "YARA rules not updated."
+  rm -f "$RULES_BIN"
+}
+
+compile_rules() {
+  [ -f "$RULES_BIN" ] && return 0
+  [ -d "$RULES_SRC" ] || { warn "No YARA rules on this image; run: rescue-scan --update"; return 1; }
+  say "Compiling YARA rules (one-time, about a minute)..."
+  mkdir -p "$(dirname "$RULES_BIN")"
+  local idx=/var/lib/rescue/yara-index.yar n=0 bad=0
+  : >"$idx"
+  # signature-base rules use the external variables LOKI sets; define them empty so they compile.
+  local ext=(-d filename= -d filepath= -d extension= -d filetype= -d owner=)
+  for f in "$RULES_SRC"/*.yar; do
+    if yarac "${ext[@]}" "$f" /dev/null 2>/dev/null; then echo "include \"$f\"" >>"$idx"; n=$((n+1)); else bad=$((bad+1)); fi
+  done
+  yarac "${ext[@]}" "$idx" "$RULES_BIN" || return 1
+  echo "YARA: $n rule files compiled, $bad skipped (need newer YARA or LOKI-only features)."
+}
+
+targets_windows() {
+  local r="$1" p
+  for p in 'ProgramData' 'Windows\Temp' 'Windows\System32\Tasks' 'Windows\System32\drivers' 'Windows\SysWOW64\Tasks' \
+           'Users\Public' '$Recycle.Bin'; do
+    ipath "$r" "$p"
+  done
+  for u in "$(ipath "$r" Users)"/*/; do
+    for p in 'AppData\Roaming' 'AppData\Local\Temp' 'AppData\Local\Programs' 'AppData\Local\Microsoft\Windows\INetCache' \
+             'Downloads' 'Desktop' 'Documents'; do
+      ipath "$u" "$p"
+    done
+  done
+  # Files referenced by startup entries (registry Run keys, services, tasks), if the autoruns report ran.
+  rescue-winautoruns --files-only "$r" 2>/dev/null
+}
+
+targets_linux() {
+  local r="$1" p
+  for p in tmp var/tmp root home etc/cron.d etc/cron.daily etc/cron.hourly var/spool/cron etc/systemd/system \
+           etc/init.d etc/profile.d usr/local/bin usr/local/sbin opt var/www lib/systemd/system; do
+    [ -e "$r/$p" ] && echo "$r/$p"
+  done
+}
+
+scan() {
+  local mode="$1" dev="${2:-}"
+  [ -n "$dev" ] || dev="$(pick_part "Partition to scan (the system that is NOT running)" 'ntfs|ext|xfs|btrfs|f2fs|vfat|exfat')" || exit 1
+  local mp; mp="$(mount_part "$dev" ro)" || die "Could not mount $dev"
+  CLAMDB=/var/lib/clamav
+  if ! ls $CLAMDB/daily.c[lv]d >/dev/null 2>&1; then
+    local sdb; sdb="$(report_dir)/../clamav-db"
+    if ls "$sdb"/daily.c[lv]d >/dev/null 2>&1; then
+      CLAMDB="$sdb"; say "Using ClamAV signatures saved on the stick ($(date -r "$sdb"/daily.c[lv]d +%Y-%m-%d))."
+    else
+      warn "No ClamAV signatures yet."; update
+      ls $CLAMDB/daily.c[lv]d >/dev/null 2>&1 || die "ClamAV has no signatures. Connect to the internet once (menu 1) and run the update."
+    fi
+  fi
+
+  local rep; rep="$(new_report scan-$(basename "$dev").txt)"; local dir; dir="$(dirname "$rep")"
+  local list="$dir/targets.txt"
+  if [ "$mode" = full ]; then echo "$mp" >"$list"
+  elif is_windows_root "$mp"; then targets_windows "$mp" | sort -u >"$list"
+  elif is_linux_root "$mp"; then targets_linux "$mp" | sort -u >"$list"
+  else echo "$mp" >"$list"; fi
+
+  {
+    echo "$RESCUE_TITLE - $mode scan of $dev ($(lsblk -no FSTYPE,SIZE,LABEL "$dev" | head -1)) at $(date)"
+    echo "ClamAV: $(clamscan --version)"
+    echo "Targets: $(wc -l <"$list") paths (see targets.txt)"
+  } | tee "$rep"
+
+  say "ClamAV scan running. A full scan of a large disk can take hours."
+  clamscan -d "$CLAMDB" -r -i --cross-fs=no --max-filesize=300M --max-scansize=600M --alert-broken-media=no \
+    --file-list="$list" --log="$dir/clamav.log" 2>/dev/null | grep -E 'FOUND$' | tee "$dir/clamav-found.txt"
+
+  if compile_rules; then
+    say "YARA scan running..."
+    : >"$dir/yara-found.txt"
+    while read -r t; do
+      yara -C -r -w -f -p "$(nproc)" "$RULES_BIN" "$t" 2>/dev/null >>"$dir/yara-found.txt"
+    done <"$list"
+    cat "$dir/yara-found.txt"
+  fi
+
+  local nc ny; nc=$(wc -l <"$dir/clamav-found.txt"); ny=$(wc -l <"$dir/yara-found.txt" 2>/dev/null || echo 0)
+  {
+    echo
+    echo "ClamAV detections: $nc   (clamav-found.txt)"
+    echo "YARA matches:      $ny   (yara-found.txt; YARA also flags hacking/admin tools, review before deleting)"
+  } | tee -a "$rep"
+  [ "$nc" -gt 0 ] && quarantine "$dev" "$mp" "$dir"
+  echo; echo "Report folder: $dir"
+}
+
+quarantine() {
+  local dev="$1" mp="$2" dir="$3"
+  whiptail --title "Quarantine" --yesno "ClamAV found $(wc -l <"$dir/clamav-found.txt") infected file(s).\n\nMove them into quarantine.7z (password: infected) in the report folder and delete the originals?\n\nThis remounts $dev read-write. If Windows was hibernated or used Fast Startup this is refused; boot Windows, shut down fully (hold Shift), and scan again." 16 76 || return
+  umount "$mp" && mount_part "$dev" rw >/dev/null || { warn "Read-write mount failed; nothing was moved."; return; }
+  if ! touch "$mp/.rescue-w" 2>/dev/null; then warn "Partition is still read-only; nothing was moved."; return; fi
+  rm -f "$mp/.rescue-w"
+  sed -E 's/: [^:]+ FOUND$//' "$dir/clamav-found.txt" | while read -r f; do
+    [ -f "$f" ] || continue
+    if 7z a -pinfected -mhe=on "$dir/quarantine.7z" "$f" >/dev/null; then
+      rm -f "$f" && echo "Quarantined: $f" | tee -a "$dir/quarantine.txt"
+    else
+      warn "Could not archive $f; left in place."
+    fi
+  done
+  sync
+}
+
+case "${1:-}" in
+  --update) update ;;
+  --quick)  scan quick "${2:-}" ;;
+  --full)   scan full "${2:-}" ;;
+  *) echo "Usage: rescue-scan --update | --quick [device] | --full [device]"; exit 1 ;;
+esac

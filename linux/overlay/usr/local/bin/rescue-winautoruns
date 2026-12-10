@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Offline Windows startup report (Autoruns-style).
+#   rescue-winautoruns                 pick a partition, write the report to the stick
+#   rescue-winautoruns --files-only R  print startup files under Windows root R (used by rescue-scan)
+source /usr/local/lib/rescue/common.sh
+PY=/usr/local/lib/rescue/winautoruns.py
+
+if [ "${1:-}" = --files-only ]; then exec python3 "$PY" "$2" --files-only; fi
+need_root "$@"
+dev="$(pick_part "Windows partition to analyse" 'ntfs')" || exit 1
+mp="$(mount_part "$dev" ro)" || die "Could not mount $dev"
+is_windows_root "$mp" || die "$dev does not contain a Windows installation."
+rep="$(new_report autoruns-$(basename "$dev").txt)"
+say "Reading registry hives, services, tasks and startup folders (hashing files takes a minute)..."
+python3 "$PY" "$mp" --csv "${rep%.txt}.csv" "$@" | tee "$rep"
+echo
+echo "Saved: $rep and ${rep%.txt}.csv"
+echo "To disable an item: rescue-winpass --registry opens the registry editor (chntpw);"
+echo "or boot PhoenixPE and use Autoruns' offline mode."

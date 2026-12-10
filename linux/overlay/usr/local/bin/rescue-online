@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Online script toolbox: run scripts published in a web index, after checking their SHA256.
+#
+# Sources (one per line, "Name|https://.../index.txt"), first file found wins:
+#   <stick>/online-sources.conf      edit on any PC, no rebuild needed
+#   /etc/rescue/online-sources.conf  built into the image
+# Index format, one script per line:
+#   name|https://.../script.sh|<sha256 of the script>|description
+# A script whose hash does not match is refused. You see the script before it runs.
+source /usr/local/lib/rescue/common.sh
+need_root "$@"
+online || die "No network. Connect first (menu 1)."
+
+conf=""
+for f in "$(report_dir)/../online-sources.conf" /etc/rescue/online-sources.conf; do
+  [ -f "$f" ] && grep -qvE '^\s*(#|$)' "$f" && { conf="$f"; break; }
+done
+[ -n "$conf" ] || die "No script sources configured. Add a line 'Name|https://.../index.txt' to online-sources.conf in the root of the rescue stick (see /etc/rescue/online-sources.conf)."
+
+args=(); while IFS='|' read -r name url; do
+  [[ "$name" =~ ^\s*(#|$) ]] && continue; args+=("$url" "$name")
+done <"$conf"
+src="$(whiptail --title "Script sources" --menu "From $conf" 18 78 8 "${args[@]}" 3>&1 1>&2 2>&3)" || exit 0
+
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+curl -fsSL --max-time 30 -o "$tmp/index.txt" "$src" || die "Could not download $src"
+args=(); declare -A URL SUM
+while IFS='|' read -r name url sum desc; do
+  [[ "$name" =~ ^\s*(#|$) ]] && continue
+  [[ "$sum" =~ ^[0-9a-fA-F]{64}$ ]] || { warn "Skipping $name: no valid SHA256 in the index."; continue; }
+  URL[$name]="$url"; SUM[$name]="${sum,,}"; args+=("$name" "${desc:-}")
+done <"$tmp/index.txt"
+[ ${#args[@]} -gt 0 ] || die "The index has no usable entries."
+pick="$(whiptail --title "Scripts" --menu "$src" 22 90 14 "${args[@]}" 3>&1 1>&2 2>&3)" || exit 0
+
+curl -fsSL --max-time 120 -o "$tmp/script" "${URL[$pick]}" || die "Download failed."
+got="$(sha256sum "$tmp/script" | cut -d' ' -f1)"
+[ "$got" = "${SUM[$pick]}" ] || die "SHA256 mismatch for $pick: expected ${SUM[$pick]}, got $got. Not running it."
+say "SHA256 OK. Showing the script; press q when done reading."
+sleep 1; less "$tmp/script"
+whiptail --yesno "Run '$pick' as root now?" 8 50 || exit 0
+case "${URL[$pick]}" in
+  *.py) python3 "$tmp/script" ;;
+  *) bash "$tmp/script" ;;
+esac

@@ -1,0 +1,152 @@
+[License]
+//////////////////////////////////////////////////////////////////////////////////////////////////////////
+//
+// Custom script for the PhoenixPE rescue USB. Follows the structure of the PhoenixPE
+// McAfee Stinger script (MIT License, Copyright (c) 2014-2026 Jonathan Holmgren (Homes32)).
+// Microsoft Safety Scanner is the property of Microsoft and subject to its own license.
+//
+// GENERATED FILE: edit src/MicrosoftSafetyScanner.template.script or src/Run-MSERT.cmd
+// and run build/gen_script.py.
+//
+//////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+[Main]
+Title=Microsoft Safety Scanner
+Description=Adds a launcher that downloads the latest Microsoft Safety Scanner inside PE, falling back to the copy on the rescue stick or in the image.
+Author=Rescue USB project
+Level=5
+Selected=True
+Mandatory=False
+Version=1.0.0.0
+Date=2026-12-10
+
+[Variables]
+%ProgramFolder%="MSERT"
+%ProgramExe%="msert.exe"
+%DownloadURLx86%=https://go.microsoft.com/fwlink/?LinkId=212733
+%DownloadURLx64%=https://go.microsoft.com/fwlink/?LinkId=212732
+
+[Process]
+Echo,"Processing %ScriptTitle%..."
+If,%SourceArch%,Equal,arm64,Halt,"Microsoft Safety Scanner has no ARM64 download. Disable this script for ARM64 builds."
+
+If,%cb_RunFromRam%,Equal,True,RunFromRam
+DirMake,"%TargetPrograms%\%ProgramFolder%"
+
+///////////////////////////////////////////////////////////////////////////////////
+// Built-in copy. MSERT stops working 10 days after Microsoft releases it, so this
+// is only a fallback for jobs done soon after a build. Always Download keeps it fresh.
+If,%cb_IncludeBuiltIn%,Equal,True,Begin
+  If,%cb_AlwaysDownload%,Equal,True,DirDeleteEx,"%ProgramsCache%\%ProgramFolder%"
+  If,Not,ExistFile,"%ProgramsCache%\%ProgramFolder%\%ProgramExe%",Run,%ScriptFile%,DownloadProgram
+  FileCopy,"%ProgramsCache%\%ProgramFolder%\%ProgramExe%","%TargetPrograms%\%ProgramFolder%\%ProgramExe%"
+  FileVersion,"%TargetPrograms%\%ProgramFolder%\%ProgramExe%",%ProgramExeVer%
+  Echo,"Built-in copy: v%ProgramExeVer%. It expires about 10 days from its release."
+End
+
+///////////////////////////////////////////////////////////////////////////////////
+// curl.exe lets the launcher download a fresh copy inside PE.
+RequireFileEx,AppendList,\Windows\System32\curl.exe,NOMUI
+RequireFileEx,ExtractList
+
+///////////////////////////////////////////////////////////////////////////////////
+// Launcher
+Run,%ScriptFile%,WriteLauncher
+
+///////////////////////////////////////////////////////////////////////////////////
+// Shortcuts
+Set,%Launcher%,"%PEPrograms%\%ProgramFolder%\Run-MSERT.cmd"
+If,%cb_DesktopShc%,Equal,True,AddShortcut,Desktop,"",%txt_ShortcutName%,"%Launcher%","","%PEPrograms%\%ProgramFolder%"
+If,%cb_StartMenuShc%,Equal,True,AddShortcut,StartMenu,%txt_StartMenuFolder%,%txt_ShortcutName%,"%Launcher%","","%PEPrograms%\%ProgramFolder%"
+If,%cb_PinToTaskbar%,Equal,True,PinShortcut,Taskbar,Auto,"%Launcher%"
+If,%cb_PinToStartMenu%,Equal,True,PinShortcut,StartMenu,Auto,"%Launcher%"
+
+[#WriteLauncher#]
+// ===============================================================================================================================
+// Name...........: WriteLauncher
+// Description....: Write Run-MSERT.cmd into the program folder of the image.
+// Remarks........: Generated from src/Run-MSERT.cmd by build/gen_script.py. Do not edit here.
+// ===============================================================================================================================
+[WriteLauncher]
+Set,%Launcher%,"%TargetPrograms%\%ProgramFolder%\Run-MSERT.cmd"
+If,ExistFile,"%Launcher%",FileDelete,"%Launcher%"
+FileCreateBlank,"%Launcher%"
+@@LAUNCHER@@
+Echo,"Launcher written to %Launcher%"
+
+[#DownloadProgram#]
+// ===============================================================================================================================
+// Name...........: DownloadProgram
+// Description....: Download msert.exe from Microsoft.
+// ===============================================================================================================================
+[DownloadProgram]
+Echo,"Downloading %ScriptTitle% (about 200 MB)..."
+If,%SourceArch%,Equal,x64,Set,%DownloadURL%,%DownloadURLx64%
+Else,Set,%DownloadURL%,%DownloadURLx86%
+WebGet,%DownloadURL%,"%ProgramsCache%\%ProgramFolder%\%ProgramExe%",NOERR
+If,Not,%^RET%,Equal,200,Halt,"Download [%ProgramExe%] failed: The code returned was [%^RET%]. Check that go.microsoft.com is reachable or untick Include built-in copy."
+
+[#LaunchProgram#]
+// ===============================================================================================================================
+// Name...........: LaunchProgram
+// Description....: Run the cached copy on the build host.
+// ===============================================================================================================================
+[LaunchProgram]
+Echo,"Launching %ScriptTitle%..."
+If,Not,ExistFile,"%ProgramsCache%\%ProgramFolder%\%ProgramExe%",Run,%ScriptFile%,DownloadProgram
+ShellExecuteEx,Open,"%ProgramsCache%\%ProgramFolder%\%ProgramExe%"
+
+[#ClearDownloadCache#]
+// ===============================================================================================================================
+// Name...........: ClearDownloadCache
+// Description....: Remove the downloaded msert.exe.
+// ===============================================================================================================================
+[ClearDownloadCache]
+DirDeleteEx,"%ProgramsCache%\%ProgramFolder%"
+
+[#SetDefaultOptions#]
+// ===============================================================================================================================
+// Name...........: SetDefaultOptions
+// Description....: Sets script options to default values.
+// ===============================================================================================================================
+[SetDefaultOptions]
+System,Cursor,Wait
+WriteInterface,Value,%ScriptFile%,Interface,cb_RunFromRam,False
+WriteInterface,Value,%ScriptFile%,Interface,cb_IncludeBuiltIn,True
+WriteInterface,Value,%ScriptFile%,Interface,cb_AlwaysDownload,True
+WriteInterface,Value,%ScriptFile%,Interface,cb_DesktopShc,True
+WriteInterface,Value,%ScriptFile%,Interface,cb_StartMenuShc,True
+WriteInterface,Value,%ScriptFile%,Interface,cb_PinToTaskbar,False
+WriteInterface,Value,%ScriptFile%,Interface,cb_PinToStartMenu,False
+WriteInterface,Value,%ScriptFile%,Interface,txt_StartMenuFolder,"Malware Removal"
+WriteInterface,Value,%ScriptFile%,Interface,txt_ShortcutName,"Microsoft Safety Scanner"
+System,Cursor,Normal
+
+[#ToggleAdvancedOptions#]
+[ToggleAdvancedOptions]
+Message,"There are no advanced options available for this script."
+
+[#ShowScriptInfo#]
+[ShowScriptInfo]
+Message,"Microsoft Safety Scanner (msert.exe) stops working 10 days after Microsoft releases it.#$x#$xThis script adds a launcher (Run-MSERT.cmd) that, inside PE:#$x  1. downloads the latest msert.exe with curl.exe#$x  2. if that fails, uses Tools\msert.exe on the rescue stick (found by RESCUE-USB.tag)#$x  3. if that fails, uses the copy built into the image#$x#$xThe scan log is copied to Tools\logs on the stick.#$x#$xThe built-in copy adds about 200 MB to the build."
+
+[Interface]
+btn_LaunchProgram="Launch on build PC",1,8,5,5,132,25,LaunchProgram,play-hot.png,False
+bvl_Homepage=bvl_Homepage,1,12,367,5,72,25
+web_Homepage=Homepage,1,10,377,9,60,18,https://learn.microsoft.com/en-us/defender-endpoint/safety-scanner-download
+btn_DownloadProgram=,1,8,448,5,25,25,DownloadProgram,VistalcoDownload_16.png,False,"__Download the program."
+btn_PurgeCache=,1,8,479,5,25,25,ClearDownloadCache,Trash.ico,True,"__Remove the downloaded msert.exe."
+btn_SetDefaultOptions=,1,8,541,5,25,25,SetDefaultOptions,SetDefaults_16.png,True,"__Restore Defaults"
+btn_AdvancedOptions=,1,8,571,5,25,25,ToggleAdvancedOptions,Advanced_Disabled_16.png,True,"__Show Advanced Options"
+btn_ScriptInfo=,1,8,601,5,25,25,ShowScriptInfo,Help_16.png,True,"__Script Info"
+bvl_RunFromRam=bvl_RunFromRam,1,12,5,50,133,25
+cb_RunFromRam="Run From RAM",1,3,12,54,100,18,False,"__Store the program files in Boot.wim. Only needed for read-only media."
+cb_IncludeBuiltIn="Include built-in copy (~200 MB)",1,3,155,54,200,18,True,"__Put msert.exe in the image as a last-resort fallback. It expires about 10 days after release."
+cb_AlwaysDownload="Always download latest version",1,3,155,74,200,18,True,"__Download a fresh msert.exe on every build instead of reusing the cached one."
+bvl_Shortcuts=Shortcuts,1,12,5,90,133,184,8,Bold
+cb_DesktopShc=Desktop,1,3,12,104,122,18,True
+cb_StartMenuShc="Start Menu",1,3,12,123,122,18,True
+cb_PinToTaskbar="Pin to Taskbar",1,3,12,142,122,18,False
+cb_PinToStartMenu="Pin to Start Menu",1,3,12,161,122,18,False
+txt_StartMenuFolder="Start Menu Folder:",1,0,12,201,119,21,"Malware Removal"
+txt_ShortcutName="Shortcut Name:",1,0,12,243,119,21,"Microsoft Safety Scanner"

@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Repair an installed Linux from inside it.
+#   rescue-chroot                 unlock/activate storage, mount the system, open a shell in it
+#   rescue-chroot --repair-boot   same, then reinstall GRUB and rebuild initramfs automatically
+#   rescue-chroot --unlock-only   just unlock LUKS, assemble RAID and activate LVM/ZFS
+source /usr/local/lib/rescue/common.sh
+need_root "$@"
+T=/mnt/target
+
+unlock_all() {
+  say "Assembling software RAID, activating LVM and ZFS..."
+  mdadm --assemble --scan 2>/dev/null || true
+  for d in $(lsblk -rpno NAME,FSTYPE | awk '$2=="crypto_LUKS"{print $1}'); do
+    n="luks-$(basename "$d")"; [ -e "/dev/mapper/$n" ] && continue
+    say "Unlock LUKS $d ($(lsblk -no SIZE "$d" | head -1)):"
+    cryptsetup open "$d" "$n" || warn "Skipped $d"
+  done
+  vgchange -ay 2>/dev/null || true
+  zpool import -a -N -R /mnt/zfs 2>/dev/null || true
+  lsblk -o NAME,SIZE,FSTYPE,LABEL,MOUNTPOINTS -e7
+}
+
+unlock_all
+[ "${1:-}" = --unlock-only ] && exit 0
+
+root="$(pick_part "Root (/) partition of the installed Linux" 'ext|xfs|btrfs|f2fs')" || exit 1
+mkdir -p "$T"; mountpoint -q "$T" && umount -R "$T"
+opts=""
+if [ "$(fstype "$root")" = btrfs ]; then
+  # Ubuntu/Fedora/openSUSE put / in a subvolume.
+  mount "$root" "$T"; sv="$(btrfs subvolume list "$T" | awk '{print $NF}' | grep -m1 -E '^(@|root|@/.snapshots/1/snapshot)$')"; umount "$T"
+  [ -n "$sv" ] && opts="-o subvol=$sv"
+fi
+mount $opts "$root" "$T" || die "Could not mount $root"
+is_linux_root "$T" || { umount "$T"; die "$root is not a Linux root."; }
+
+# Mount the rest from the system's own fstab (/boot, /boot/efi, /home...).
+while read -r spec mp fs o _; do
+  case "$spec" in \#*|"") continue ;; esac
+  case "$mp" in /boot|/boot/efi|/efi|/home|/usr|/var) ;; *) continue ;; esac
+  [ "$fs" = swap ] && continue
+  dev="$(findfs "$spec" 2>/dev/null || echo "$spec")"
+  mkdir -p "$T$mp"; mount -o "$o" "$dev" "$T$mp" 2>/dev/null || mount "$dev" "$T$mp" 2>/dev/null || warn "Could not mount $mp ($spec)"
+done < "$T/etc/fstab"
+for d in dev dev/pts proc sys run; do mount --bind "/$d" "$T/$d"; done
+[ -d /sys/firmware/efi/efivars ] && mount --bind /sys/firmware/efi/efivars "$T/sys/firmware/efi/efivars" 2>/dev/null
+cp -L /etc/resolv.conf "$T/etc/resolv.conf.rescue" 2>/dev/null && mount --bind "$T/etc/resolv.conf.rescue" "$T/etc/resolv.conf" 2>/dev/null
+say "Mounted $(. "$T/etc/os-release"; echo "$PRETTY_NAME") at $T"
+
+if [ "${1:-}" = --repair-boot ]; then
+  chroot "$T" /bin/bash -c '
+    set -x
+    if command -v update-initramfs >/dev/null; then update-initramfs -u -k all; fi
+    if command -v dracut >/dev/null; then dracut --regenerate-all --force; fi
+    if [ -d /sys/firmware/efi ]; then
+      if command -v grub-install >/dev/null; then grub-install --target=x86_64-efi --efi-directory=/boot/efi --recheck || grub-install --target=x86_64-efi --efi-directory=/efi --recheck; fi
+      if command -v grub2-install >/dev/null; then echo "Fedora/RHEL on UEFI: reinstall grub2-efi and shim with dnf reinstall."; fi
+    else
+      disk=$(lsblk -no PKNAME "$(findmnt -no SOURCE /)" | head -1)
+      command -v grub-install >/dev/null && grub-install --target=i386-pc "/dev/$disk"
+    fi
+    if command -v update-grub >/dev/null; then update-grub
+    elif command -v grub2-mkconfig >/dev/null; then grub2-mkconfig -o /boot/grub2/grub.cfg
+    elif command -v grub-mkconfig >/dev/null; then grub-mkconfig -o /boot/grub/grub.cfg; fi
+  '
+else
+  echo "You are now root inside the installed system. Useful: passwd <user>, apt/dnf (re)install, update-grub, exit to leave."
+  chroot "$T" /bin/bash -l
+fi
+say "Unmounting $T"
+umount -R "$T" 2>/dev/null || umount -lR "$T"

@@ -1,0 +1,172 @@
+#!/usr/bin/env bash
+# Rescue Linux main menu: the Hiren's-style launcher. Every entry is also a command you can run directly.
+source /usr/local/lib/rescue/common.sh
+need_root "$@"
+
+run() { clear; "$@"; echo; pause; }
+
+net_status() {
+  if online; then echo "online"; else echo "OFFLINE"; fi
+}
+
+menu_network() {
+  while c=$(whiptail --title "Network" --menu "Network: $(net_status)" 20 78 10 \
+      wifi    "Connect Wi-Fi / wired / mobile (nmtui)" \
+      status  "Show interfaces, addresses, drivers" \
+      drivers "Network cards without a working driver" \
+      ssh     "Start SSH server (remote help over the network)" \
+      vnc     "Share this screen over VNC (x11vnc)" \
+      rustdesk "RustDesk remote help (if installed)" \
+      3>&1 1>&2 2>&3); do
+    case $c in
+      wifi) nmtui ;;
+      status) run bash -c 'nmcli device status; echo; ip -br addr; echo; for i in /sys/class/net/*; do n=${i##*/}; [ "$n" = lo ] && continue; printf "%-12s driver: %s\n" "$n" "$(basename "$(readlink -f $i/device/driver 2>/dev/null)" 2>/dev/null)"; done' ;;
+      drivers) run rescue-netdrivers ;;
+      ssh) run bash -c 'echo "Set a password for user rescue:"; passwd rescue && systemctl start ssh && ip -br addr && echo "Connect with: ssh rescue@<address above>"' ;;
+      vnc) run sudo -u rescue bash -c 'echo "Set a VNC password:"; x11vnc -storepasswd ~/.vnc_pass && (DISPLAY=:0 x11vnc -display :0 -rfbauth ~/.vnc_pass -forever -shared -bg) && ip -br addr' ;;
+      rustdesk) command -v rustdesk >/dev/null && (sudo -u rescue DISPLAY=:0 rustdesk &) || run echo "RustDesk is not installed. Connect to the internet and run: rescue-get-extras rustdesk" ;;
+    esac
+  done
+}
+
+menu_malware() {
+  while c=$(whiptail --title "Antivirus and malware" --menu "Scan an installed Windows or Linux system that is NOT running." 20 78 10 \
+      update   "Update ClamAV signatures and YARA rules (needs network)" \
+      quick    "Quick scan: startup items, user profiles, temp folders" \
+      full     "Full scan of a partition (ClamAV + YARA)" \
+      autoruns "Windows startup items report (offline Autoruns)" \
+      linux    "Linux rootkit and persistence check" \
+      hashes   "Look up startup files online by hash (VirusTotal / CIRCL)" \
+      clamtk   "ClamTk (graphical ClamAV)" \
+      3>&1 1>&2 2>&3); do
+    case $c in
+      update) run rescue-scan --update ;;
+      quick) run rescue-scan --quick ;;
+      full) run rescue-scan --full ;;
+      autoruns) run rescue-winautoruns ;;
+      linux) run rescue-linuxcheck ;;
+      hashes) run rescue-hashcheck ;;
+      clamtk) sudo -u rescue DISPLAY=:0 clamtk & ;;
+    esac
+  done
+}
+
+menu_windows() {
+  while c=$(whiptail --title "Windows recovery" --menu "Tools for an installed Windows" 20 78 10 \
+      bitlocker "Unlock a BitLocker drive with the recovery key" \
+      password  "Reset or unlock a local Windows account (chntpw)" \
+      registry  "Browse/edit the offline registry (chntpw / hivexregedit)" \
+      boot      "Check and restore Windows UEFI boot files" \
+      backup    "Copy user files (Desktop, Documents, ...) to another drive" \
+      3>&1 1>&2 2>&3); do
+    case $c in
+      bitlocker) run rescue-bitlocker ;;
+      password) run rescue-winpass ;;
+      registry) run rescue-winpass --registry ;;
+      boot) run rescue-winboot ;;
+      backup) run rescue-backup --windows ;;
+    esac
+  done
+}
+
+menu_linux() {
+  while c=$(whiptail --title "Linux recovery" --menu "Tools for an installed Linux" 20 78 10 \
+      chroot  "Open a shell inside the installed system (repair GRUB, packages, passwords)" \
+      grub    "Reinstall GRUB / rebuild initramfs automatically" \
+      fsck    "Check and repair a file system" \
+      unlock  "Unlock LUKS / assemble RAID / activate LVM" \
+      backup  "Copy /home and /etc to another drive" \
+      3>&1 1>&2 2>&3); do
+    case $c in
+      chroot) run rescue-chroot ;;
+      grub) run rescue-chroot --repair-boot ;;
+      fsck) run rescue-fsck ;;
+      unlock) run rescue-chroot --unlock-only ;;
+      backup) run rescue-backup --linux ;;
+    esac
+  done
+}
+
+menu_disk() {
+  while c=$(whiptail --title "Disks, backup, recovery" --menu "" 20 78 12 \
+      health   "Disk health (SMART / NVMe) for all disks" \
+      gparted  "GParted partition editor" \
+      disks    "GNOME Disks (benchmark, images, SMART)" \
+      clone    "Clonezilla: image or clone a whole disk" \
+      rescue   "ddrescue: copy a failing disk to an image" \
+      testdisk "TestDisk: recover lost partitions / fix boot sectors" \
+      photorec "PhotoRec: recover deleted files" \
+      wipe     "nwipe: securely erase a disk (DESTROYS DATA)" \
+      usage    "Disk usage (ncdu)" \
+      3>&1 1>&2 2>&3); do
+    case $c in
+      health) run rescue-diskhealth ;;
+      gparted) (gparted &) ;;
+      disks) (sudo -u rescue DISPLAY=:0 gnome-disks &) ;;
+      clone) run clonezilla ;;
+      rescue) run rescue-ddrescue ;;
+      testdisk) run testdisk /log ;;
+      photorec) run photorec /log ;;
+      wipe) run nwipe ;;
+      usage) d=$(pick_part "Partition to analyse") && mp=$(mount_part "$d" ro) && ncdu -x "$mp" ;;
+    esac
+  done
+}
+
+menu_hw() {
+  while c=$(whiptail --title "Hardware and testing" --menu "" 20 78 10 \
+      summary "System summary (inxi)" \
+      report  "Save a full hardware report" \
+      sensors "Temperatures and fans" \
+      cpu     "CPU stress test (10 minutes, watch temperatures)" \
+      ram     "RAM test from Linux (memtester); for a full test reboot to Memtest86+" \
+      gui     "HardInfo2 / CPU-X" \
+      3>&1 1>&2 2>&3); do
+    case $c in
+      summary) run inxi -Fxxz ;;
+      report) run bash -c 'f=$(source /usr/local/lib/rescue/common.sh; new_report hardware.txt); { inxi -Fxxz; echo; lshw -short; echo; dmidecode; } >"$f" 2>&1; echo "Saved $f"' ;;
+      sensors) run bash -c 'sensors-detect --auto >/dev/null 2>&1; sensors' ;;
+      cpu) run bash -c 'stress-ng --cpu 0 --timeout 600s --metrics-brief & watch -n2 sensors; kill %1 2>/dev/null' ;;
+      ram) run bash -c 'free -m; read -rp "MB to test (leave room for the system): " mb; memtester "${mb}M" 1' ;;
+      gui) (sudo -u rescue DISPLAY=:0 bash -c 'hardinfo2 || cpu-x' &) ;;
+    esac
+  done
+}
+
+menu_online() {
+  while c=$(whiptail --title "Online tools" --menu "Network: $(net_status)" 20 78 10 \
+      scripts "Run a script from your online toolbox (checked by SHA256)" \
+      extras  "Download/refresh extra tools (kubectl, k9s, helm, RustDesk, YARA rules...)" \
+      browser "Web browser (Falkon)" \
+      netboot "How to boot more tools from the internet (netboot.xyz)" \
+      3>&1 1>&2 2>&3); do
+    case $c in
+      scripts) run rescue-online ;;
+      extras) run rescue-get-extras ;;
+      browser) (sudo -u rescue DISPLAY=:0 falkon &) ;;
+      netboot) whiptail --title netboot.xyz --msgbox "netboot.xyz loads a menu from the internet that boots dozens of other tools and installers (Clonezilla, GParted, SystemRescue, memtest, Linux installers...).\n\nTo use it: run 'Download/refresh extra tools' here once while online. That saves netboot.xyz.iso on the stick. Then reboot and pick it in the Ventoy menu.\n(If this image was built with it, it is also under 'More tools' in this image's boot menu.)\n\nNeeds a wired network (DHCP). Secure Boot must be off for it." 18 74 ;;
+    esac
+  done
+}
+
+while true; do
+  c=$(whiptail --title "$RESCUE_TITLE" --menu "Network: $(net_status)   Reports go to: $(report_dir)" 24 80 14 \
+      1 "Network and remote help" \
+      2 "Antivirus and malware" \
+      3 "Windows recovery (BitLocker, passwords, boot, registry)" \
+      4 "Linux recovery (chroot, GRUB, fsck, LUKS/LVM/RAID)" \
+      5 "Disks, backup, partition and file recovery" \
+      6 "Hardware info and testing" \
+      7 "Online tools and scripts" \
+      8 "Find disks and installed systems" \
+      9 "Kubernetes and cloud shell" \
+      0 "Exit to terminal" \
+      3>&1 1>&2 2>&3) || exit 0
+  case $c in
+    1) menu_network ;; 2) menu_malware ;; 3) menu_windows ;; 4) menu_linux ;;
+    5) menu_disk ;; 6) menu_hw ;; 7) menu_online ;;
+    8) run rescue-detect ;;
+    9) clear; sudo -u rescue -i bash -c 'echo "kubectl, k9s, kubectx/kubens, stern, helm, ansible, ssh, rclone are available."; echo "Missing ones: rescue-get-extras (needs network). Put a kubeconfig in ~/.kube/config."; exec bash' ;;
+    0) exit 0 ;;
+  esac
+done
