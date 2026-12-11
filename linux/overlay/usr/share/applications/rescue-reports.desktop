@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Rescue Reports
+Comment=Reports saved by the rescue tools
+Icon=folder-documents
+Exec=rescue-open-reports
+Terminal=false
+Categories=System;X-Rescue;

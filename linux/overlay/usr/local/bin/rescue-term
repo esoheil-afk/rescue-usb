@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# rescue-term "Window title" command [args...]: run a rescue tool as root in its own terminal window.
+title="$1"; shift
+exec xfce4-terminal --title "$title" --geometry 130x42 -x sudo /usr/local/lib/rescue/hold.sh "$@"

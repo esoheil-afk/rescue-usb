@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Disk Health
+Comment=SMART / NVMe health of every disk
+Icon=drive-harddisk
+Exec=rescue-term "Disk health" rescue-diskhealth
+Terminal=false
+Categories=System;X-Rescue;

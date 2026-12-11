@@ -24,7 +24,7 @@ menu_network() {
       drivers) run rescue-netdrivers ;;
       ssh) run bash -c 'echo "Set a password for user rescue:"; passwd rescue && systemctl start ssh && ip -br addr && echo "Connect with: ssh rescue@<address above>"' ;;
       vnc) run sudo -u rescue bash -c 'echo "Set a VNC password:"; x11vnc -storepasswd ~/.vnc_pass && (DISPLAY=:0 x11vnc -display :0 -rfbauth ~/.vnc_pass -forever -shared -bg) && ip -br addr' ;;
-      rustdesk) command -v rustdesk >/dev/null && (sudo -u rescue DISPLAY=:0 rustdesk &) || run echo "RustDesk is not installed. Connect to the internet and run: rescue-get-extras rustdesk" ;;
+      rustdesk) command -v rustdesk >/dev/null && gui rustdesk || run echo "RustDesk is not installed. Connect to the internet and run: rescue-get-extras rustdesk" ;;
     esac
   done
 }
@@ -46,7 +46,7 @@ menu_malware() {
       autoruns) run rescue-winautoruns ;;
       linux) run rescue-linuxcheck ;;
       hashes) run rescue-hashcheck ;;
-      clamtk) sudo -u rescue DISPLAY=:0 clamtk & ;;
+      clamtk) gui clamtk ;;
     esac
   done
 }
@@ -101,8 +101,8 @@ menu_disk() {
       3>&1 1>&2 2>&3); do
     case $c in
       health) run rescue-diskhealth ;;
-      gparted) (gparted &) ;;
-      disks) (sudo -u rescue DISPLAY=:0 gnome-disks &) ;;
+      gparted) gui_root gparted ;;
+      disks) gui gnome-disks ;;
       clone) run clonezilla ;;
       rescue) run rescue-ddrescue ;;
       testdisk) run testdisk /log ;;
@@ -128,7 +128,7 @@ menu_hw() {
       sensors) run bash -c 'sensors-detect --auto >/dev/null 2>&1; sensors' ;;
       cpu) run bash -c 'stress-ng --cpu 0 --timeout 600s --metrics-brief & watch -n2 sensors; kill %1 2>/dev/null' ;;
       ram) run bash -c 'free -m; read -rp "MB to test (leave room for the system): " mb; memtester "${mb}M" 1' ;;
-      gui) (sudo -u rescue DISPLAY=:0 bash -c 'hardinfo2 || cpu-x' &) ;;
+      gui) if command -v hardinfo2 >/dev/null; then gui hardinfo2; else gui cpu-x; fi ;;
     esac
   done
 }
@@ -143,14 +143,15 @@ menu_online() {
     case $c in
       scripts) run rescue-online ;;
       extras) run rescue-get-extras ;;
-      browser) (sudo -u rescue DISPLAY=:0 falkon &) ;;
+      browser) gui falkon ;;
       netboot) whiptail --title netboot.xyz --msgbox "netboot.xyz loads a menu from the internet that boots dozens of other tools and installers (Clonezilla, GParted, SystemRescue, memtest, Linux installers...).\n\nTo use it: run 'Download/refresh extra tools' here once while online. That saves netboot.xyz.iso on the stick. Then reboot and pick it in the Ventoy menu.\n(If this image was built with it, it is also under 'More tools' in this image's boot menu.)\n\nNeeds a wired network (DHCP). Secure Boot must be off for it." 18 74 ;;
     esac
   done
 }
 
 while true; do
-  c=$(whiptail --title "$RESCUE_TITLE" --menu "Network: $(net_status)   Reports go to: $(report_dir)" 24 80 14 \
+  c=$(whiptail --title "$RESCUE_TITLE" --menu "Network: $(net_status)   Reports go to: $(report_dir)" 24 80 15 \
+      T "Self-test: check what works here and save a report" \
       1 "Network and remote help" \
       2 "Antivirus and malware" \
       3 "Windows recovery (BitLocker, passwords, boot, registry)" \
@@ -166,6 +167,7 @@ while true; do
     1) menu_network ;; 2) menu_malware ;; 3) menu_windows ;; 4) menu_linux ;;
     5) menu_disk ;; 6) menu_hw ;; 7) menu_online ;;
     8) run rescue-detect ;;
+    T) clear; rescue-selftest; echo; pause ;;
     9) clear; sudo -u rescue -i bash -c 'echo "kubectl, k9s, kubectx/kubens, stern, helm, ansible, ssh, rclone are available."; echo "Missing ones: rescue-get-extras (needs network). Put a kubeconfig in ~/.kube/config."; exec bash' ;;
     0) exit 0 ;;
   esac

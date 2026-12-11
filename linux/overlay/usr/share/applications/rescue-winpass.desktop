@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Windows Password
+Comment=Reset or unlock a local Windows account
+Icon=dialog-password
+Exec=rescue-term "Windows password" rescue-winpass
+Terminal=false
+Categories=System;X-Rescue;

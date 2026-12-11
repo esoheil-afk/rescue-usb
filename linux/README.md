@@ -56,6 +56,31 @@ Everything goes on one Ventoy stick:
 this ISO with `-LinuxIso <path>` (or just copy it onto the stick). If the tools can't write to the stick, reports go to
 `/var/tmp/rescue-reports`, and the menu shows where.
 
+## The desktop
+
+- **Desktop icons** for the common jobs: Rescue Toolkit (the full menu), Self-Test, Malware Scan,
+  Windows Startup Items, Windows Password, BitLocker Unlock, Disk Health, Rescue Reports, GParted,
+  Disks, ClamTk, Falkon, network settings, terminal, Kubernetes shell. Each tool icon opens in its
+  own terminal window and stays open until you press Enter.
+- **System info panel** at the top right (conky, like BGInfo on Hiren's): model, boot mode and
+  Secure Boot, CPU and temperature, memory, each network card with its address and Wi-Fi network,
+  internet status, and the disks.
+- Dark theme (Arc-Dark, Papirus icons) and the Rescue Linux wallpaper (`art/make-wallpaper.py`).
+- Graphical programs started from the text menus run detached, with their messages in
+  `/tmp/rescue-gui-<program>.log` instead of on top of the menu.
+
+## Self-test: finding what doesn't work on a PC
+
+`rescue-selftest` (Self-Test icon, or **T** in the menu) checks boot mode, graphics driver,
+network cards and missing firmware, Wi-Fi, internet and the download sites the tools use, disks
+(including Intel RST/VMD mode hiding NVMe drives), SMART health, installed Windows/Linux,
+whether the stick is writable, every tool, ClamAV (with an EICAR test) and YARA, failed services,
+and this boot's errors. It prints PASS/WARN/FAIL lines and saves one report:
+`Rescue-Reports/<date>-<host>/selftest.txt` on the stick, and always
+`/var/tmp/rescue-selftest-latest.txt`. Serial numbers, MAC addresses and Wi-Fi names are removed.
+It changes nothing on the PC's disks. If the stick is read-only, `rescue-selftest-copy` copies the
+reports to a second USB drive, or open Falkon and attach the file wherever it needs to go.
+
 ## A malware job, start to finish
 
 1. Boot Rescue Linux from Ventoy. In menu 1, connect to Wi-Fi or plug in a cable.

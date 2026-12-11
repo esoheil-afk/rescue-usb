@@ -3,7 +3,8 @@
 # does not ask before opening them, start the polkit agent, and open the Rescue Toolkit.
 desk="$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")"
 mkdir -p "$desk"
-for app in rescue-toolkit gparted clamtk org.gnome.DiskUtility xfce4-terminal org.kde.falkon nm-connection-editor; do
+for app in rescue-toolkit rescue-selftest rescue-malware rescue-autoruns rescue-winpass rescue-bitlocker rescue-diskhealth \
+           rescue-reports gparted org.gnome.DiskUtility clamtk org.kde.falkon nm-connection-editor xfce4-terminal rescue-k8s; do
   f="/usr/share/applications/$app.desktop"
   [ -f "$f" ] || continue
   cp -f "$f" "$desk/"
@@ -12,5 +13,17 @@ for app in rescue-toolkit gparted clamtk org.gnome.DiskUtility xfce4-terminal or
 done
 pgrep -u "$USER" -x lxpolkit >/dev/null || (lxpolkit >/dev/null 2>&1 &)
 nm-applet >/dev/null 2>&1 &
+# Wallpaper on every monitor: xfdesktop keeps one setting per monitor name and workspace.
+WP=/usr/share/backgrounds/rescue/rescue-wallpaper.png
 sleep 2
-xfce4-terminal --maximize --title "Rescue Toolkit" -x sudo rescue &
+{ xrandr --listmonitors 2>/dev/null | awk 'NR>1{print "/backdrop/screen0/monitor" $NF}'
+  xfconf-query -c xfce4-desktop -l 2>/dev/null | sed -n 's|/workspace[0-9]*/last-image$||p'; } | sort -u |
+while read -r m; do
+  for ws in 0 1 2 3; do
+    xfconf-query -c xfce4-desktop -p "$m/workspace$ws/last-image" -n -t string -s "$WP"
+    xfconf-query -c xfce4-desktop -p "$m/workspace$ws/image-style" -n -t int -s 5     # zoomed
+  done
+done
+# System information panel, top right.
+command -v conky >/dev/null && ! pgrep -u "$USER" -x conky >/dev/null && conky -d -c /etc/conky/rescue.conf >/dev/null 2>&1
+xfce4-terminal --geometry 100x34 --title "Rescue Toolkit" -x sudo rescue &

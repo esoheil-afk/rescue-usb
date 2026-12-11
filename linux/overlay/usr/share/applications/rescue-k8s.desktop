@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Kubernetes Shell
+Comment=kubectl, k9s, helm, kubectx, stern
+Icon=utilities-terminal
+Exec=xfce4-terminal --title Kubernetes -x bash -c "echo kubectl, k9s, kubectx/kubens, stern, helm, ansible, rclone. Missing ones: sudo rescue-get-extras. Kubeconfig goes in ~/.kube/config; exec bash"
+Terminal=false
+Categories=System;X-Rescue;

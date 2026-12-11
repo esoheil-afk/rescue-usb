@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Copy the self-test report and all saved reports to another USB drive (for when the rescue stick is read-only).
+source /usr/local/lib/rescue/common.sh
+need_root "$@"
+src="$(report_dir)"
+dev="$(pick_part "Copy reports to which drive? Pick the second USB drive, not the PC's own disk." 'vfat|exfat|ntfs')" || exit 0
+mp="$(mount_part "$dev" rw)" || die "Could not mount $dev"
+mkdir -p "$mp/Rescue-Reports" && cp -r "$src"/. "$mp/Rescue-Reports/" && cp -f /var/tmp/rescue-selftest-latest.txt "$mp/Rescue-Reports/" 2>/dev/null
+sync; umount "$mp" && say "Copied to $dev (folder Rescue-Reports). You can unplug it." || warn "Copied, but could not unmount $dev: wait a moment before unplugging."

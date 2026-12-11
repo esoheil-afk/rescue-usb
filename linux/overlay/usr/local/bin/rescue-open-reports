@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Open the reports folder (on the rescue stick when it is writable) in the file manager.
+d="$(sudo bash -c 'source /usr/local/lib/rescue/common.sh; report_dir')"
+exec thunar "${d:-/var/tmp/rescue-reports}"

@@ -26,11 +26,18 @@ report_dir() {
     [ -f "$mp/RESCUE-USB.tag" ] && { d="$mp/Rescue-Reports"; break; }
   done
   if [ -z "${d:-}" ]; then
-    for dev in $(lsblk -rpno NAME,FSTYPE | awk '$2=="exfat"||$2=="vfat"||$2=="ntfs"{print $1}'); do
+    # Raw partitions and device-mapper devices (Ventoy 1.1 exposes its data partition as /dev/mapper/...),
+    # from udev (lsblk) and from the disks themselves (blkid), since udev may not have caught up yet.
+    for dev in $( { lsblk -rpno NAME,FSTYPE | awk '$2=="exfat"||$2=="vfat"||$2=="ntfs"{print $1}';
+                    blkid -o device -t TYPE=exfat; blkid -o device -t TYPE=ntfs; } 2>/dev/null | awk '!seen[$0]++'); do
+      [ "$(blkid -o value -s LABEL "$dev" 2>/dev/null)" = VTOYEFI ] && continue
       mkdir -p /mnt/stick
       mountpoint -q /mnt/stick && umount /mnt/stick 2>/dev/null
-      if mount "$dev" /mnt/stick 2>/dev/null; then
-        if [ -f /mnt/stick/RESCUE-USB.tag ]; then d=/mnt/stick/Rescue-Reports; break; fi
+      # Read-only first: this loop also passes over the PC's own NTFS partitions, which must not be written.
+      if mount -o ro "$dev" /mnt/stick 2>/dev/null; then
+        if [ -f /mnt/stick/RESCUE-USB.tag ]; then
+          mount -o remount,rw /mnt/stick 2>/dev/null; d=/mnt/stick/Rescue-Reports; break
+        fi
         umount /mnt/stick
       fi
     done
@@ -45,6 +52,29 @@ report_dir() {
 new_report() {   # new_report <name> -> prints a file path for this run
   local dir; dir="$(report_dir)/$(date +%Y-%m-%d_%H%M)-$(hostname -s)"
   mkdir -p "$dir"; echo "$dir/$1"
+}
+
+# --- Desktop programs ----------------------------------------------------------------------
+# Start a graphical program detached from this terminal, with its output in /tmp/rescue-gui-*.log.
+# (Programs started with a plain "&" print their warnings over the text menus.)
+#   gui <cmd...>       as the desktop user, with that user's session bus (needed by Falkon, Disks, ClamTk)
+#   gui_root <cmd...>  as root on the same display (GParted)
+_gui_log() { echo "/tmp/rescue-gui-$(basename "$1").log"; }
+gui() {
+  local u="${SUDO_USER:-rescue}" uid log; log="$(_gui_log "$1")"
+  [ "$u" = root ] && u=rescue
+  uid="$(id -u "$u" 2>/dev/null)" || { gui_root "$@"; return; }
+  if [ "$(id -u)" -eq "$uid" ]; then
+    QT_LOGGING_RULES="qt.qpa.*=false" setsid -f "$@" >"$log" 2>&1 </dev/null
+  else
+    setsid -f sudo -u "$u" env DISPLAY="${DISPLAY:-:0}" XAUTHORITY="${XAUTHORITY:-/home/$u/.Xauthority}" \
+      XDG_RUNTIME_DIR="/run/user/$uid" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
+      QT_LOGGING_RULES="qt.qpa.*=false" "$@" >"$log" 2>&1 </dev/null
+  fi
+}
+gui_root() {
+  local log; log="$(_gui_log "$1")"
+  DISPLAY="${DISPLAY:-:0}" XAUTHORITY="${XAUTHORITY:-/home/${SUDO_USER:-rescue}/.Xauthority}" setsid -f "$@" >"$log" 2>&1 </dev/null
 }
 
 # --- Choosing and mounting partitions -----------------------------------------------------

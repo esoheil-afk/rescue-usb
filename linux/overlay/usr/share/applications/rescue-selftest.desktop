@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Self-Test
+Comment=Check what works on this PC and save a report to send for fixes
+Icon=utilities-system-monitor
+Exec=rescue-term "Self-test" rescue-selftest
+Terminal=false
+Categories=System;X-Rescue;

@@ -101,8 +101,13 @@ stage_extras() {
 stage_overlay() {
   log "overlay"
   cp -a "$HERE/overlay/." "$CHROOT/"
-  chmod +x "$CHROOT"/usr/local/bin/* "$CHROOT"/usr/local/lib/rescue/*.sh "$CHROOT"/usr/local/lib/rescue/*.py 2>/dev/null || true
+  chmod +x "$CHROOT"/usr/local/bin/* "$CHROOT"/usr/local/lib/rescue/* 2>/dev/null || true
+  chmod -x "$CHROOT"/usr/local/lib/rescue/common.sh
   echo "$VERSION" >"$CHROOT/etc/rescue-version"
+  # Dark theme and icons (only if those packages made it in).
+  local xs="$CHROOT/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml"
+  [ -d "$CHROOT/usr/share/themes/Arc-Dark" ] && sed -i 's/name="ThemeName" type="string" value="[^"]*"/name="ThemeName" type="string" value="Arc-Dark"/' "$xs"
+  [ -d "$CHROOT/usr/share/icons/Papirus-Dark" ] && sed -i 's/name="IconThemeName" type="string" value="[^"]*"/name="IconThemeName" type="string" value="Papirus-Dark"/' "$xs"
   in_chroot "
     # Live user setup is done by casper at boot (user 'rescue', autologin).
     systemctl enable NetworkManager.service 2>/dev/null || true

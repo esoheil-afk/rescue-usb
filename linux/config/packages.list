@@ -41,3 +41,7 @@ lshw hwinfo inxi dmidecode pciutils usbutils lm-sensors i2c-tools stress-ng memt
 # --- General tools ----------------------------------------------------------------
 vim nano htop btop tmux mc git python3 python3-pip python3-venv jq ripgrep fd-find 7zip unzip zip unar
 pv lsof strace psmisc keepassxc ansible zstd
+
+# --- Desktop look and integration -------------------------------------------------
+# conky: system info panel (like BGInfo); portals: stop Falkon/Qt "portal.Desktop" errors
+conky-all xdg-desktop-portal xdg-desktop-portal-gtk papirus-icon-theme arc-theme

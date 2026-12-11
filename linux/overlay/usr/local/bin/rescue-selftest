@@ -1,0 +1,189 @@
+#!/usr/bin/env bash
+# Self-test: check what works on THIS PC and save one report file to send back for fixing.
+#   rescue-selftest           full test (about a minute), then the summary
+#   rescue-selftest --quick   skip the slow parts (YARA compile, mounting partitions)
+# Read-only: it mounts partitions read-only and changes nothing on the PC's disks.
+# The report leaves out serial numbers, MAC addresses and Wi-Fi network names.
+source /usr/local/lib/rescue/common.sh
+need_root "$@"
+
+QUICK=0; [ "${1:-}" = --quick ] && QUICK=1
+REPORT="$(new_report selftest.txt)"
+SUMMARY="$(mktemp)"; BODY="$(mktemp)"; trap 'rm -f "$SUMMARY" "$BODY"' EXIT
+exec 3>&2   # progress goes to the screen (fd 3) while command output goes to the report
+T() { timeout 20 "$@" 2>&1; }
+
+# result <PASS|WARN|FAIL|INFO> <area> <text>
+result() {
+  local c; case $1 in PASS) c=32;; WARN) c=33;; FAIL) c=31;; *) c=36;; esac
+  printf '\033[1;%sm%-4s\033[0m %-12s %s\n' "$c" "$1" "$2" "$3" >&3
+  printf '%-4s %-12s %s\n' "$1" "$2" "$3" >>"$SUMMARY"
+}
+section() { printf '\n===== %s =====\n' "$*"; say "Checking: $*" >&3; }
+scrub() { sed -E 's/([0-9a-f]{2}:){5}[0-9a-f]{2}/xx:xx:xx:xx:xx:xx/Ig; s/(SSID|ssid|Serial|serial)([:= ]+).*/\1\2<removed>/'; }
+
+say "Self-test: about a minute. Nothing on this PC's disks is changed." >&3
+{
+
+# ---------------------------------------------------------------------------------------------
+section "Boot"
+if [ -d /sys/firmware/efi ]; then
+  result PASS boot "UEFI boot"
+  sb="$(mokutil --sb-state 2>/dev/null | head -1)"; result INFO boot "Secure Boot: ${sb:-unknown}"
+else
+  result INFO boot "Legacy BIOS / CSM boot"
+fi
+echo "Kernel: $(uname -r)"; echo "Command line: $(cat /proc/cmdline)"
+grep -q nomodeset /proc/cmdline && result WARN graphics "Booted with nomodeset (safe graphics): no GPU acceleration, fixed resolution"
+if ls /dev/mapper/ 2>/dev/null | grep -qi ventoy || grep -qi ventoy /proc/cmdline; then result INFO boot "Booted through Ventoy"; fi
+grep -q toram /proc/cmdline && result INFO boot "Running from RAM (toram)"
+uptime -p
+
+# ---------------------------------------------------------------------------------------------
+section "Hardware"
+T inxi -Fxxz -c0 | scrub
+mem=$(awk '/MemTotal/{print int($2/1024)}' /proc/meminfo)
+[ "$mem" -lt 3500 ] && result WARN memory "Only ${mem} MB RAM: big scans may be slow" || result PASS memory "${mem} MB RAM"
+
+# ---------------------------------------------------------------------------------------------
+section "Graphics and desktop"
+lspci -nnk | grep -A3 -E 'VGA|3D|Display'
+gpu_drv="$(lspci -k | grep -A3 -E 'VGA|3D|Display' | awk -F': ' '/Kernel driver in use/{print $2}' | sort -u | tr '\n' ' ')"
+if [ -n "$gpu_drv" ]; then result PASS graphics "GPU driver: $gpu_drv"; else result WARN graphics "No GPU driver loaded (basic framebuffer only)"; fi
+u=rescue; uid=$(id -u $u 2>/dev/null)
+DISPLAY=:0 XAUTHORITY=/home/$u/.Xauthority T xrandr --current | grep -E 'connected|\*' | head
+if [ -S "/run/user/$uid/bus" ]; then result PASS desktop "Desktop session bus running"; else result WARN desktop "No session bus for user $u"; fi
+if [ -f /usr/share/dbus-1/services/org.freedesktop.portal.Desktop.service ]; then result PASS desktop "Desktop portal installed"
+else result INFO desktop "Desktop portal missing (harmless 'portal.Desktop' warnings from Falkon)"; fi
+for f in /tmp/rescue-gui-*.log; do [ -s "$f" ] && { echo "--- $f"; tail -15 "$f"; }; done
+[ -f /home/$u/.xsession-errors ] && { echo "--- .xsession-errors (last 30)"; tail -30 /home/$u/.xsession-errors; }
+
+# ---------------------------------------------------------------------------------------------
+section "Network"
+T rescue-netdrivers | scrub
+nmcli -t -f DEVICE,TYPE,STATE device 2>/dev/null
+ip -br addr | scrub
+nodrv="$(lspci -k | awk '/Ethernet|Network|Wireless/{dev=$0; getline; if($0 !~ /Kernel driver in use/){getline; if($0 !~ /Kernel driver in use/) print dev}}')"
+[ -n "$nodrv" ] && result FAIL network "Network card without a driver: $nodrv"
+fwmiss="$(journalctl -k -b --no-pager 2>/dev/null | grep -icE 'direct firmware load.*failed')"
+[ "${fwmiss:-0}" -gt 0 ] && result WARN firmware "$fwmiss firmware file(s) failed to load (see the Network section)"
+if nmcli -t -f TYPE,STATE device 2>/dev/null | grep -q '^wifi:connected'; then result PASS wifi "Wi-Fi connected"
+elif nmcli -t -f TYPE device 2>/dev/null | grep -q '^wifi$'; then result INFO wifi "Wi-Fi adapter present, not connected"
+else result INFO wifi "No Wi-Fi adapter detected"; fi
+if getent hosts archive.ubuntu.com >/dev/null; then result PASS dns "Name resolution works"; else result FAIL dns "Cannot resolve names"; fi
+if online; then result PASS internet "Internet reachable"; NET=1; else result FAIL internet "No internet"; NET=0; fi
+[ "$NET" = 1 ] && for h in github.com dl.k8s.io database.clamav.net rustdesk.com boot.netboot.xyz; do
+  if curl -fsS --max-time 10 -o /dev/null "https://$h/" 2>/dev/null || curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "https://$h/" 2>/dev/null | grep -q '^[234]'; then echo "reach $h: ok"
+  else result WARN internet "Cannot reach $h (downloads from it will fail)"; fi
+done
+
+# ---------------------------------------------------------------------------------------------
+section "Disks"
+lsblk -o NAME,SIZE,TYPE,TRAN,FSTYPE,LABEL,MODEL -e7
+if lspci -nn | grep -qiE 'RAID bus controller|Volume Management Device|VMD'; then
+  lspci -nn | grep -iE 'RAID|VMD'
+  if ! lsblk -dno NAME | grep -q '^nvme' && ! lsblk -dno TRAN | grep -q sata; then
+    result FAIL disks "Disk controller in RAID/Intel VMD (RST) mode and no internal disk visible: set SATA/NVMe mode to AHCI in the BIOS, or turn off VMD"
+  else result INFO disks "RAID/VMD controller present (disks are visible)"; fi
+fi
+ndisk=$(lsblk -dno TYPE,TRAN | awk '$1=="disk" && $2!="usb"' | wc -l)
+[ "$ndisk" -gt 0 ] && result PASS disks "$ndisk internal disk(s) visible" || result WARN disks "No internal disk visible"
+for d in $(lsblk -dpno NAME,TYPE | awk '$2=="disk"{print $1}'); do
+  h="$(T smartctl -H "$d" | grep -iE 'overall-health|SMART Health Status')"
+  [ -n "$h" ] && echo "$d: $h" && { echo "$h" | grep -qiE 'PASSED|OK' && result PASS smart "$d health OK" || result FAIL smart "$d health: $h"; }
+done
+if [ "$QUICK" = 0 ]; then
+  det="$(timeout 90 rescue-detect 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | scrub)"; echo; echo "$det"
+  grep -q WINDOWS <<<"$det" && result PASS windows "Installed Windows found and readable"
+  grep -q 'BitLocker-encrypted' <<<"$det" && result INFO windows "BitLocker volume found (needs the recovery key to scan it)"
+  grep -q 'hiberfil.sys present' <<<"$det" && result WARN windows "Windows Fast Startup/hibernation is on: its disk can only be opened read-only"
+  grep -q 'LINUX:' <<<"$det" && result PASS linux "Installed Linux found and readable"
+fi
+
+# ---------------------------------------------------------------------------------------------
+section "Rescue stick"
+rd="$(report_dir)"
+if [ "$rd" = /var/tmp/rescue-reports ]; then
+  result WARN stick "Cannot write to the rescue stick: reports are kept in /var/tmp/rescue-reports (lost at shutdown)"
+  for dev in $(blkid -o device 2>/dev/null); do echo "$dev $(blkid -o value -s TYPE "$dev") $(blkid -o value -s LABEL "$dev")"; done
+  ls -l /dev/mapper/ 2>/dev/null
+  ex="$(blkid -o device -t TYPE=exfat | head -1)"
+  [ -n "$ex" ] && { echo "test mount of $ex:"; mount -o ro "$ex" /mnt 2>&1 | head -2; umount /mnt 2>/dev/null; }
+else
+  result PASS stick "Reports are saved on the stick ($rd)"
+fi
+
+# ---------------------------------------------------------------------------------------------
+section "Tools"
+missing=()
+for c in clamscan freshclam yara yarac chntpw dislocker cryptsetup hivexget hivexregedit reged ntfs-3g ntfsfix \
+         testdisk photorec ddrescue clonezilla partclone.ntfs smartctl nvme nwipe gparted gnome-disks inxi lshw \
+         stress-ng memtester sensors falkon x11vnc nmtui rclone ansible osslsigncode 7z efibootmgr grub-install \
+         mdadm lvm zfs ncdu kubectl k9s helm kubectx kubens stern rustdesk conky; do
+  command -v "$c" >/dev/null || missing+=("$c")
+done
+if [ ${#missing[@]} -eq 0 ]; then result PASS tools "All tools present"
+else result WARN tools "Missing: ${missing[*]}"; fi
+for m in hivex yara pefile; do python3 -c "import $m" 2>/dev/null || result FAIL tools "Python module $m does not load"; done
+echo "Extras status:"; cat /opt/rescue-extras/STATUS.txt 2>/dev/null
+command -v kubectl >/dev/null && T kubectl version --client | head -1
+command -v helm >/dev/null && T helm version --short
+command -v k9s >/dev/null && T k9s version --short | head -3
+
+# ---------------------------------------------------------------------------------------------
+section "Malware scanners"
+sdb="$rd/../clamav-db"
+if ls /var/lib/clamav/*.c[lv]d >/dev/null 2>&1; then result PASS clamav "Signatures loaded ($(ls /var/lib/clamav/*.c[lv]d | wc -l) files, $(stat -c %y /var/lib/clamav/daily.c[lv]d 2>/dev/null | cut -d' ' -f1))"
+elif ls "$sdb"/*.c[lv]d >/dev/null 2>&1; then result PASS clamav "Signatures on the stick ($sdb)"
+else result WARN clamav "No ClamAV signatures yet: menu 2 > Update (needs internet)"; fi
+eicar="$(mktemp)"; printf '%s' 'X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*' >"$eicar"
+if ls /var/lib/clamav/*.c[lv]d >/dev/null 2>&1; then
+  T clamscan --no-summary "$eicar" | grep -q FOUND && result PASS clamav "Test virus (EICAR) detected" || result FAIL clamav "EICAR test file NOT detected"
+fi
+rm -f "$eicar"
+nrules=$(ls /opt/rescue-extras/signature-base/yara/*.yar 2>/dev/null | wc -l)
+if [ "$nrules" -gt 0 ]; then
+  result PASS yara "$nrules YARA rule files on the image"
+  if [ "$QUICK" = 0 ]; then
+    ok=0 bad=0
+    for f in /opt/rescue-extras/signature-base/yara/*.yar; do
+      if yarac -d filename= -d filepath= -d extension= -d filetype= -d owner= "$f" /dev/null 2>/dev/null; then ok=$((ok+1)); else bad=$((bad+1)); fi
+    done
+    result INFO yara "$ok rule files compile, $bad skipped"
+  fi
+else result WARN yara "No YARA rules: menu 2 > Update"; fi
+
+# ---------------------------------------------------------------------------------------------
+section "System errors this boot"
+systemctl --failed --no-legend --plain 2>/dev/null
+nfail=$(systemctl --failed --no-legend 2>/dev/null | wc -l)
+[ "$nfail" -gt 0 ] && result WARN system "$nfail failed service(s): $(systemctl --failed --no-legend --plain | awk '{print $1}' | tr '\n' ' ')"
+echo; echo "--- journal errors (last 60)"
+journalctl -b -p err --no-pager 2>/dev/null | tail -60 | scrub
+echo; echo "--- kernel warnings (last 40)"
+journalctl -k -b -p warning --no-pager 2>/dev/null | tail -40 | scrub
+} >"$BODY" 2>&1
+
+# Summary first, so it is the first thing anyone reading the report sees.
+{ echo "Rescue Linux self-test report"
+  echo "Version: $(cat /etc/rescue-version 2>/dev/null)   Date: $(date '+%F %T %Z')"
+  printf '\n===== SUMMARY =====\n'; cat "$SUMMARY"; cat "$BODY"; } >"$REPORT"
+cp -f "$REPORT" /var/tmp/rescue-selftest-latest.txt 2>/dev/null
+chmod a+r "$REPORT" /var/tmp/rescue-selftest-latest.txt 2>/dev/null
+
+clear
+say "Self-test summary"
+while IFS= read -r l; do
+  case "$l" in PASS*) printf '\033[32m%s\033[0m\n' "$l";; WARN*) printf '\033[33m%s\033[0m\n' "$l";; FAIL*) printf '\033[31m%s\033[0m\n' "$l";; *) echo "$l";; esac
+done <"$SUMMARY"
+echo
+say "Full report: $REPORT"
+echo "Also at /var/tmp/rescue-selftest-latest.txt"
+cat <<EOF
+
+To send it back for fixing:
+  - It is saved on the stick if the line above says Rescue-Reports: plug the stick into any PC.
+  - Or, with internet: open Falkon here, go to claude.ai, and attach the file
+    (in the file picker, type the path above, or /var/tmp/rescue-selftest-latest.txt).
+  - Or copy it to a second USB drive: rescue-selftest-copy
+EOF

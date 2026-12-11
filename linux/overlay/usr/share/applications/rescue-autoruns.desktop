@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Windows Startup Items
+Comment=Offline Autoruns report: what starts with Windows
+Icon=view-list-details
+Exec=rescue-term "Windows startup items" rescue-winautoruns
+Terminal=false
+Categories=System;X-Rescue;

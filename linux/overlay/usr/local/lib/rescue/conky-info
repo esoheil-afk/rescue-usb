@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Text blocks for the desktop info panel (/etc/conky/rescue.conf). Keep each fast and quiet.
+cut40() { cut -c1-44; }
+case "$1" in
+  system)
+    v="$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)"; p="$(cat /sys/class/dmi/id/product_name 2>/dev/null)"
+    echo "Model  $v $p" | cut40
+    if [ -d /sys/firmware/efi ]; then
+      sb="$(od -An -tu1 -j4 -N1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2>/dev/null | tr -d ' ')"
+      echo "Boot   UEFI, Secure Boot $([ "$sb" = 1 ] && echo on || echo off)"
+    else echo "Boot   Legacy BIOS"; fi
+    echo "Kernel $(uname -r)" ;;
+  cpu) grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | sed 's/^ //; s/([RT]M)//g; s/ CPU//; s/  */ /g' | cut40
+       echo "$(nproc) threads" ;;
+  temp) t="$(sensors 2>/dev/null | grep -m1 -E '^(Package id 0|Tctl|Tdie|CPU)' | grep -oE '[+-][0-9.]+°C' | head -1)"
+        [ -n "$t" ] && echo "Temp   $t" || echo "Temp   n/a" ;;
+  net)
+    any=0
+    for i in /sys/class/net/*; do
+      n=${i##*/}; [ "$n" = lo ] && continue; [ -e "$i/device" ] || continue; any=1
+      st="$(cat "$i/operstate")"; ip="$(ip -4 -o addr show "$n" 2>/dev/null | awk '{print $4}' | head -1)"
+      kind=LAN; [ -d "$i/wireless" ] && kind=WiFi
+      ssid=""; [ "$kind" = WiFi ] && ssid="$(nmcli -t -f active,ssid dev wifi 2>/dev/null | awk -F: '$1=="yes"{print $2; exit}')"
+      printf '%-5s %-9s %s %s\n' "$kind" "$n" "${ip:-$st}" "$ssid" | cut40
+    done
+    [ $any = 0 ] && echo "No network card with a driver"
+    if curl -fsS --max-time 3 -o /dev/null http://connectivity-check.ubuntu.com/ 2>/dev/null; then echo 'Internet: online'
+    else echo 'Internet: OFFLINE (Network icon, top right)'; fi ;;
+  disks)
+    lsblk -dno NAME,SIZE,TRAN,MODEL -e7,11,252 2>/dev/null | grep -v zram | awk '{n=$1; s=$2; t=$3; $1=$2=$3=""; sub(/^ +/,""); printf "%-8s %7s %-5s %s\n", n, s, t, $0}' | cut40 ;;
+esac
