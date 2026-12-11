@@ -68,9 +68,19 @@ gui() {
     QT_LOGGING_RULES="qt.qpa.*=false" setsid -f "$@" >"$log" 2>&1 </dev/null
   else
     setsid -f sudo -u "$u" env DISPLAY="${DISPLAY:-:0}" XAUTHORITY="${XAUTHORITY:-/home/$u/.Xauthority}" \
-      XDG_RUNTIME_DIR="/run/user/$uid" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
+      XDG_RUNTIME_DIR="/run/user/$uid" DBUS_SESSION_BUS_ADDRESS="$(session_bus "$u")" \
       QT_LOGGING_RULES="qt.qpa.*=false" "$@" >"$log" 2>&1 </dev/null
   fi
+}
+# session_bus <user>: the desktop session's D-Bus address, read from the running session itself
+# (a per-user bus at /run/user/<uid>/bus with dbus-user-session, else whatever dbus-launch made).
+session_bus() {
+  local u="$1" uid pid a; uid="$(id -u "$u")"
+  for pid in $(pgrep -u "$u" -x xfce4-session) $(pgrep -u "$u" -x xfdesktop); do
+    a="$(tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null | sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p')"
+    [ -n "$a" ] && { echo "$a"; return; }
+  done
+  echo "unix:path=/run/user/$uid/bus"
 }
 gui_root() {
   local log; log="$(_gui_log "$1")"

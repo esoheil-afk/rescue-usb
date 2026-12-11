@@ -44,4 +44,4 @@ pv lsof strace psmisc keepassxc ansible zstd
 
 # --- Desktop look and integration -------------------------------------------------
 # conky: system info panel (like BGInfo); portals: stop Falkon/Qt "portal.Desktop" errors
-conky-all xdg-desktop-portal xdg-desktop-portal-gtk papirus-icon-theme arc-theme
+dbus-user-session conky-all xdg-desktop-portal xdg-desktop-portal-gtk papirus-icon-theme arc-theme

@@ -13,6 +13,7 @@ while IFS=$'\t' read -r dev type fs size label; do
     crypto_LUKS) echo "$dev  $size  LUKS-encrypted -> unlock with rescue-chroot --unlock-only"; continue ;;
     LVM2_member|linux_raid_member|swap|zfs_member) echo "$dev  $size  $fs"; continue ;;
   esac
+  [ "$(findmnt -rno TARGET "$dev" 2>/dev/null | head -1)" = /mnt/stick ] && { echo "$dev  $size  this rescue stick"; continue; }
   mp="$(mount_part "$dev" ro 2>/dev/null)" || { echo "$dev  $size  $fs  (could not mount)"; continue; }
   if is_windows_root "$mp"; then
     sw="$(ipath "$mp" 'Windows\System32\config\SOFTWARE')"

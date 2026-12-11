@@ -52,7 +52,10 @@ gpu_drv="$(lspci -k | grep -A3 -E 'VGA|3D|Display' | awk -F': ' '/Kernel driver 
 if [ -n "$gpu_drv" ]; then result PASS graphics "GPU driver: $gpu_drv"; else result WARN graphics "No GPU driver loaded (basic framebuffer only)"; fi
 u=rescue; uid=$(id -u $u 2>/dev/null)
 DISPLAY=:0 XAUTHORITY=/home/$u/.Xauthority T xrandr --current | grep -E 'connected|\*' | head
-if [ -S "/run/user/$uid/bus" ]; then result PASS desktop "Desktop session bus running"; else result WARN desktop "No session bus for user $u"; fi
+bus="$(session_bus $u)"; echo "Session bus: $bus"
+if sudo -u $u env DBUS_SESSION_BUS_ADDRESS="$bus" timeout 5 dbus-send --session --dest=org.freedesktop.DBus --print-reply / org.freedesktop.DBus.ListNames >/dev/null 2>&1
+then result PASS desktop "Desktop session bus works"; else result WARN desktop "Desktop session bus not reachable ($bus)"; fi
+nmcli -t -f DEVICE,TYPE,STATE device 2>/dev/null | grep -q ':unmanaged$' && result WARN network "NetworkManager is ignoring: $(nmcli -t -f DEVICE,STATE device | awk -F: '$2=="unmanaged" && $1!="lo"{printf "%s ", $1}')"
 if [ -f /usr/share/dbus-1/services/org.freedesktop.portal.Desktop.service ]; then result PASS desktop "Desktop portal installed"
 else result INFO desktop "Desktop portal missing (harmless 'portal.Desktop' warnings from Falkon)"; fi
 for f in /tmp/rescue-gui-*.log; do [ -s "$f" ] && { echo "--- $f"; tail -15 "$f"; }; done
