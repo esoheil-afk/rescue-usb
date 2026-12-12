@@ -21,7 +21,7 @@ menu_network() {
       drivers "Network cards without a working driver" \
       ssh     "Start SSH server (remote help over the network)" \
       vnc     "Share this screen over VNC (x11vnc)" \
-      rustdesk "RustDesk remote help (if installed)" \
+      rustdesk "RustDesk remote help (downloads on first use)" \
       3>&1 1>&2 2>&3); do
     case $c in
       wifi) nmtui; rm -f /run/rescue-netstatus ;;
@@ -29,7 +29,13 @@ menu_network() {
       drivers) run rescue-netdrivers ;;
       ssh) run bash -c 'echo "Set a password for user rescue:"; passwd rescue && systemctl start ssh && ip -br addr && echo "Connect with: ssh rescue@<address above>"' ;;
       vnc) run sudo -u rescue bash -c 'echo "Set a VNC password:"; x11vnc -storepasswd ~/.vnc_pass && (DISPLAY=:0 x11vnc -display :0 -rfbauth ~/.vnc_pass -forever -shared -bg) && ip -br addr' ;;
-      rustdesk) command -v rustdesk >/dev/null && gui rustdesk || run echo "RustDesk is not installed. Connect to the internet and run: rescue-get-extras rustdesk" ;;
+      rustdesk)
+        if ! command -v rustdesk >/dev/null; then
+          clear; online || { run echo "RustDesk needs internet. Connect first (Wi-Fi / wired above)."; continue; }
+          say "Downloading RustDesk (about a minute)..."; rescue-get-extras rustdesk
+          command -v rustdesk >/dev/null || { pause; continue; }
+        fi
+        gui rustdesk ;;
     esac
   done
 }

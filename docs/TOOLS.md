@@ -63,7 +63,8 @@ For SFC, DISM and chkdsk, boot the Windows PE image from the same stick ([window
 
 | Tool | What it does | Like on Windows |
 |---|---|---|
-| ★ **GParted** | Resize, move, create, format and copy partitions | MiniTool Partition Wizard, AOMEI |
+| ★ **GParted** | Resize, **extend**, move, create, format and copy partitions, NTFS included. Can move the Recovery partition that stops Windows extending C: ([guide](guides/extend-windows-c-drive.md)) | Disk Management, MiniTool Partition Wizard, AOMEI |
+| **parted**, **fdisk**, **gdisk** | Command-line partitioning (MBR and GPT) | diskpart |
 | ★ **GNOME Disks** | Disk overview, SMART, benchmark, disk images | Disk Management, CrystalDiskMark |
 | ★ **GSmartControl**, **smartctl**, **nvme-cli** | Drive health, error logs, self-tests for HDD, SSD and NVMe | CrystalDiskInfo, HD Tune |
 | ★ **Clonezilla**, **partclone**, **fsarchiver** | Image or clone whole disks and partitions | Macrium Reflect, Acronis |
@@ -87,7 +88,7 @@ For SFC, DISM and chkdsk, boot the Windows PE image from the same stick ([window
 | Tool | What it does | Like on Windows |
 |---|---|---|
 | ★ **NetworkManager** | Wired, Wi-Fi and mobile broadband; drivers from the Linux kernel and linux-firmware | |
-| ★ **SSH server**, **x11vnc**, **RustDesk** | Let someone help remotely | TeamViewer, AnyDesk |
+| ★ **SSH server**, **x11vnc**, **RustDesk** (downloads on first use) | Let someone help remotely | TeamViewer, AnyDesk |
 | **Remmina** | RDP and VNC client | Remote Desktop Connection |
 | **nmap**, **arp-scan** | Find devices and open ports | Advanced IP Scanner, Zenmap |
 | **Wireshark**, **tcpdump** | Capture and inspect traffic | Wireshark |

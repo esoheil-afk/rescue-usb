@@ -41,7 +41,7 @@ jobs:
         env:
           # The ClamAV database (~250 MB) is left out so the ISO stays under GitHub's 2 GiB
           # release-file limit; the stick downloads it on first use and keeps a copy.
-          EXTRAS: "kubectl k9s kubectx stern helm rustdesk yara_rules netbootxyz"
+          EXTRAS: "kubectl k9s kubectx stern helm yara_rules netbootxyz"   # rustdesk: downloaded on first use (needs internet anyway)
         run: |
           sudo --preserve-env=EXTRAS WORK="$RUNNER_TEMP/work" OUT="$GITHUB_WORKSPACE/out" ./linux/build.sh
           ls -l out
@@ -49,6 +49,7 @@ jobs:
       - name: Split the ISO if it is over the 2 GiB release-file limit
         run: |
           cd out
+          sudo chown -R "$(id -u):$(id -g)" .   # build.sh ran as root
           iso=$(ls rescue-linux-*.iso)
           if [ "$(stat -c %s "$iso")" -gt 2000000000 ]; then
             split -b 1900M -d -a 1 "$iso" "$iso.part"

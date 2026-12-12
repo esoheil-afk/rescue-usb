@@ -103,6 +103,11 @@ stage_overlay() {
   cp -a "$HERE/overlay/." "$CHROOT/"
   chmod +x "$CHROOT"/usr/local/bin/* "$CHROOT"/usr/local/lib/rescue/* 2>/dev/null || true
   chmod -x "$CHROOT"/usr/local/lib/rescue/common.sh
+  # Slim the image (keeps the ISO under GitHub's 2 GiB release limit): drop icon sets the desktop
+  # does not use, program translations other than English, and documentation except licences.
+  rm -rf "$CHROOT"/usr/share/icons/Papirus-Light "$CHROOT"/usr/share/icons/elementary-xfce-hidpi
+  find "$CHROOT"/usr/share/locale -mindepth 1 -maxdepth 1 ! -name 'en*' ! -name locale.alias -exec rm -rf {} +
+  find "$CHROOT"/usr/share/doc -type f ! -name copyright ! -iname '*licen[cs]e*' -delete
   echo "$VERSION" >"$CHROOT/etc/rescue-version"
   # Dark theme and icons (only if those packages made it in).
   local xs="$CHROOT/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml"

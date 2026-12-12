@@ -56,6 +56,12 @@ image. Plan:
 Already in the image for this job: TestDisk, PhotoRec, ntfsundelete, Sleuth Kit (`fls`,
 `tsk_recover`), foremost, scalpel, ext4magic.
 
+## 2c. Guided "Extend Windows C:" helper
+
+- [ ] Menu entry that checks the PC first (BitLocker off, no hibernation/Fast Startup, laptop on
+  power, a recent backup reminder), shows the current layout, then opens GParted on that disk.
+  Guide for doing it by hand: [docs/guides/extend-windows-c-drive.md](docs/guides/extend-windows-c-drive.md)
+
 ## 3. Online scripts to write (`scripts/`, no ISO rebuild needed)
 
 - [ ] `win-product-key`: show the Windows product key from the firmware (MSDM table) and the registry
