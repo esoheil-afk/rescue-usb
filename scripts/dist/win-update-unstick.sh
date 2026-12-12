@@ -28,7 +28,8 @@ pick_windows() {
     die "Windows is hibernated or used Fast Startup, so its disk is read-only. Run the script 'win-fast-startup-off' first, or shut Windows down with Shift + Shut down."
   fi
   rm -f "$mp/.rescue-write-test"
-  WIN="$mp"; WINDEV="$dev"
+  # shellcheck disable=SC2034  # not every script uses both
+  WIN="$mp" WINDEV="$dev"
 }
 
 confirm() { whiptail --title "$RESCUE_TITLE" --yesno "$1" 14 72; }

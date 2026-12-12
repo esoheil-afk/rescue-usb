@@ -56,7 +56,9 @@ EOF
 
 stage_packages() {
   log "packages"
-  local list; list="$(grep -vE '^\s*(#|$)' "$HERE/config/packages.list" | sed 's/#.*//' | tr '\n' ' ')"
+  local list must; list="$(grep -vE '^\s*(#|$)' "$HERE/config/packages.list" | sed 's/#.*//' | tr '\n' ' ')"
+  must="$(grep -vE '^\s*(#|$)' "$HERE/config/must-have.list" | sed 's/#.*//' | tr '\n' ' ')"
+  local p; for p in $must; do [[ " $list " == *" $p "* ]] || { echo "must-have.list names $p, which is not in packages.list" >&2; exit 1; }; done
   in_chroot "
     # falkon 25.12 postinst links into /usr/share/qt5, which no longer exists on 26.04.
     mkdir -p /usr/share/qt5
@@ -72,6 +74,13 @@ stage_packages() {
     [ -n \"\$missing\" ] && echo \"NOT IN ARCHIVE:\$missing\" | tee /root/missing-packages.txt
     apt-get install -y --no-install-recommends \$ok
     dpkg --configure -a
+    # Must-have packages (config/must-have.list): stop the build if one did not get installed.
+    bad=''
+    for p in $must; do
+      st=\"\$(dpkg-query -W -f='\${db:Status-Status}' \"\$p\" 2>/dev/null || true)\"
+      [ \"\$st\" = installed ] || bad=\"\$bad \$p\"
+    done
+    if [ -n \"\$bad\" ]; then echo \"MUST-HAVE PACKAGES MISSING:\$bad\" >&2; exit 1; fi
     apt-get -y autoremove --purge
     apt-get clean
   "

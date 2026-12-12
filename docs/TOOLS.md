@@ -51,7 +51,7 @@ pick a drive, see deleted files with their recovery chances, tick and restore.
 | ★ **Blue screen history** (`rescue-bsod`) | Stop codes from Windows crash dumps, newest first, with the usual cause | BlueScreenView |
 | ★ **Driver backup** (`rescue-driverexport`) | Copies every third-party driver package to the stick, with the `pnputil` command to restore them | Driver Backup, DriverStore Explorer, Double Driver |
 | ★ **Registry backup** (`rescue-regbackup`) | Copies all registry hives and each user's NTUSER.DAT to the stick | Registry Backup |
-| ★ **rescue-backup** | Copies Desktop, Documents, Pictures, browser profiles... off a PC that won't boot | Windows Easy Transfer, manual copy |
+| ★ **rescue-backup** | Copies Desktop, Documents, Pictures, OneDrive, bookmarks of every browser profile... off a PC that won't boot; lists files that failed and OneDrive online-only files it could not copy | Windows Easy Transfer, manual copy |
 | ★ Online scripts | Fix stuck updates, turn off Fast Startup, clean temp files, Windows inventory report ([list](../scripts/README.md)) | Hiren's utilities |
 
 For SFC, DISM and chkdsk, boot the Windows PE image from the same stick ([windows/](../windows/README.md)).
@@ -133,7 +133,7 @@ Evince (PDF) · Ristretto (images) · Galculator · on-screen keyboard · screen
 | `rescue` | The Rescue Toolkit menu |
 | `rescue-selftest` | Checks the PC and the stick, saves a report |
 | `rescue-detect` | Finds disks, encryption and installed Windows/Linux |
-| `rescue-scan` | ClamAV + YARA scan (quick or full), quarantine |
+| `rescue-scan` | ClamAV + YARA scan (quick or full), quarantine of the files you tick (Windows system folders unticked), `--restore` puts them back |
 | `rescue-winautoruns`, `rescue-hashcheck`, `rescue-linuxcheck` | Startup and persistence checks |
 | `rescue-winpass`, `rescue-bitlocker`, `rescue-winboot` | Windows passwords, BitLocker, boot |
 | `rescue-chroot`, `rescue-fsck` | Linux repair |

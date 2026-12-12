@@ -42,7 +42,7 @@ alive() { kill -0 $QPID 2>/dev/null; }
 # Boot: software emulation is slow; screenshot every 2 minutes until 12 minutes.
 for t in 240 480 600; do sleep 200; alive || break; shot "boot-$t"; done
 # Online tools > Web browser: Falkon must open without its messages spilling over the menu.
-for i in 1 2 3 4 5 6 7; do q key down; sleep 3; done; shot menu7; q key ret; sleep 45; q key down; sleep 4; q key down; sleep 4; shot menu-browser; q key ret
+for _ in 1 2 3 4 5 6 7; do q key down; sleep 3; done; shot menu7; q key ret; sleep 45; q key down; sleep 4; q key down; sleep 4; shot menu-browser; q key ret
 sleep 300; shot falkon
 # Back to the toolkit (click its taskbar button area is unreliable; alt+tab), leave the submenu, run the self-test (T is first).
 q key alt+tab; sleep 10; q key esc; sleep 20; shot main-again; q key ret

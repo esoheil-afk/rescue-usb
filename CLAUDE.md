@@ -12,13 +12,14 @@ give Windows commands for PowerShell (not cmd syntax), and put steps in numbered
 | `linux/` | **Rescue Linux** ISO: Ubuntu 26.04 LTS (resolute) live image, XFCE, casper boot |
 | `linux/build.sh` | Builder. Stages: `bootstrap packages extras overlay squash iso`; each can be rerun alone (`sudo ./build.sh overlay squash iso`). Env: `WORK`, `OUT`, `MIRROR`, `EXTRAS` |
 | `linux/config/packages.list` | Ubuntu packages. Missing names are skipped and listed in `BUILD-NOTES.txt` |
+| `linux/config/must-have.list` | Packages the menus depend on: the build fails if one is missing. Add a package here when a menu entry needs it |
 | `linux/config/extras.sh` | Non-archive tools (kubectl k9s kubectx stern helm rustdesk yara_rules netbootxyz clamav_db). Runs at build time and on the stick as `rescue-get-extras` |
 | `linux/config/grub.cfg`, `grub-bios-stub.cfg` | Boot menu. UEFI uses Ubuntu's signed shim+GRUB (Secure Boot works); BIOS uses a grub-mkstandalone core image |
 | `linux/overlay/` | Files copied over the image: `usr/local/bin/rescue*` tools, `usr/local/lib/rescue/common.sh` helpers, desktop files, conky panel, NetworkManager/xfconf overrides |
 | `linux/test/` | QEMU test harnesses (see Testing) |
 | `linux/art/make-wallpaper.py` | Draws the wallpaper (Pillow) |
 | `windows/` | PhoenixPE (WinPE) add-ons: Microsoft Safety Scanner script, BitLocker CLI, `Prepare-RescueStick.ps1` (fills the Ventoy stick) |
-| `scripts/` | Online scripts the stick downloads on demand, hash-checked. Edit `win-*.sh`, run `scripts/make-index.sh`, commit `dist/` + `index.txt` too |
+| `scripts/` | Online scripts the stick downloads on demand. Edit `win-*.sh`, run `scripts/make-index.sh`, commit `dist/` + `index.txt` + `index.txt.minisig`. The index is signed with the owner's minisign key, which only the owner has: Claude cannot sign it, so ask the owner to (steps in `scripts/README.md`) |
 | `docs/screenshots/` | README images, GitHub social preview, logo |
 | `.github/workflows/build-iso.yml` | Builds the ISO on GitHub Actions, publishes a Release. Triggers: Run workflow button, `v*` tags, monthly cron (1st, 06:17 UTC). Pushing to `main` does NOT build. Keeps the 3 newest `build-*` releases and re-enables itself so the schedule survives 60 quiet days |
 | `ROADMAP.md` | Feature ideas and known gaps, in priority order |
@@ -28,12 +29,19 @@ give Windows commands for PowerShell (not cmd syntax), and put steps in numbered
 - `rescue` is the whiptail main menu (the "Rescue Toolkit"); every entry is also a standalone
   `rescue-*` command. The toolkit opens at login via `session-setup.sh` (XDG autostart).
 - The stick is found by the marker file `RESCUE-USB.tag` in its root (`report_dir` in `common.sh`).
-  Reports go to `<stick>/Rescue-Reports/<date>-<host>/`, else `/var/tmp/rescue-reports`.
+  Reports go to `<stick>/Rescue-Reports/<date_HHMM>-<PC name>/` (one per session), else `/var/tmp/rescue-reports`.
 - `rescue-selftest` checks everything and writes `selftest.txt`: ask the owner for it first when
   something misbehaves on their hardware. It scrubs serials, MACs and SSIDs.
 - Online scripts: `rescue-online` reads sources from `<stick>/online-sources.conf`, else
-  `/etc/rescue/online-sources.conf` (points at this repo's `scripts/index.txt`). Scripts must match
-  the SHA256 in the index, are shown to the user, and run as root only after confirmation.
+  `/etc/rescue/online-sources.conf` (points at this repo's `scripts/index.txt`). The index must carry
+  a valid minisign signature for the source's key (this repo's key: `/etc/rescue/online-scripts.pub`);
+  a source without a key is UNSIGNED and needs an extra confirmation. Scripts must match the SHA256
+  in the index and its optional minimum version, are shown to the user, and run as root only after
+  confirmation.
+- Stick and reports: `stick_dir` (cached in `/run/rescue-stick`) is the stick root; `new_report <file>
+  [<Windows or Linux root>]` gives one folder per session, named after the PC. Never use `report_dir/..`.
+- Disks: `base_disks`, `same_disk`, `on_stick` in `common.sh` follow LVM/LUKS/RAID down to the real
+  disks. Any tool that writes must refuse the stick, and warn or refuse when source and target share a disk.
 
 ## Rules and gotchas learned the hard way
 
@@ -48,6 +56,9 @@ give Windows commands for PowerShell (not cmd syntax), and put steps in numbered
 - **Session bus** needs `dbus-user-session` (without it there is no `/run/user/<uid>/bus`).
 - **xfdesktop's default wallpaper** path is `/usr/share/xfce4/backdrops/xubuntu-wallpaper.png`; the
   overlay symlinks it to ours. Desktop icons are marked trusted by `gio set ... metadata::xfce-exe-checksum`.
+- **Read-only mounts:** `mount_part dev ro` uses `noload`/`norecovery`/`nologreplay` so Linux
+  journals are not replayed; asking for `rw` on a partition already mounted read-only remounts it.
+  Tools that only look must unmount what they mounted (see `rescue-detect`).
 - **NTFS:** mount read-only unless writing is the point (`mount_part dev ro`). Fast Startup or
   hibernation makes NTFS read-only; `scripts/win-fast-startup-off.sh` clears it (with consent).
 - **Ventoy** may hold the stick's data partition; `report_dir` also tries `/dev/mapper` devices.
@@ -74,6 +85,9 @@ give Windows commands for PowerShell (not cmd syntax), and put steps in numbered
   Falkon from the menu, runs the self-test, and pulls `Rescue-Reports` off the stick image. Read the
   screenshots in `<outdir>`. About 25 minutes without KVM.
 - `linux/test/boot-test.sh <iso> sb|uefi|bios <outdir> <seconds> [interval]`: boot screenshots only.
+- `linux/test/smoke-test.sh <iso> [minutes]`: pass/fail. El Torito entries, boot files, key programs
+  in the squashfs (read in place, nothing mounted), then the ISO's kernel boots in QEMU to the
+  graphical target on a serial console. The workflow runs it (with KVM) before publishing.
 - Claude Code cloud sandboxes have no KVM (slow TCG emulation) and block many download hosts
   (go.microsoft.com, database.clamav.net, get.helm.sh, GitHub release assets...). GitHub Actions
   can reach them, so judge `extras` from a real build's `BUILD-NOTES.txt` (in the Release notes),
@@ -85,9 +99,20 @@ give Windows commands for PowerShell (not cmd syntax), and put steps in numbered
 Verified in QEMU: UEFI Secure Boot and BIOS boot, desktop/icons/conky/wallpaper, wired DHCP,
 session bus, self-test writing to a FAT stick, YARA rules compile and catch EICAR, winautoruns on a
 fake tree, rescue-detect on an NTFS image, script index download + hash check.
+Verified in the sandbox (Dec 2026 review fixes): mount_part ro/rw switching and `ro,noload` on an
+ext4 image; quarantine + restore with paths and odd file names (7z); session report folder renamed
+after the PC; rsync exclusion of odd names and the error code; hivexregedit `--prefix` merge really
+writes (on a built SYSTEM hive) and deleting COMPONENTS root values; minisign sign/verify/tamper
+and the version comparison; Ctrl+C now stops the stress test; Prepare-RescueStick old-ISO warning
+logic (pwsh on Linux); smoke-test.sh static checks on a December ISO.
 Verified by the owner on a real laptop (Dec 2026): boots, Wi-Fi driver works, menu runs.
 
-Not yet verified anywhere: Falkon window on real hardware after the D-Bus fix, ClamAV update and
+Not yet verified anywhere: XFS/btrfs read-only options and whether ntfs3 replays its log on a
+read-only mount, rescue-winboot ESP choice and space check, rescue-chroot GRUB on LVM/LUKS/RAID (no
+device-mapper in the sandbox), OneDrive placeholder detection on a real NTFS disk, rescue-backup and
+rescue-ddrescue same-disk checks on real disks, the extras checksums (GitHub API and boot.netboot.xyz
+are blocked in the sandbox: read STATUS.txt in a real build), the signed index on a real stick, the
+MSERT signature check in PE, the smoke test in GitHub Actions with KVM, Falkon window on real hardware after the D-Bus fix, ClamAV update and
 scanning, `rescue-get-extras` on real internet, BitLocker unlock, chntpw password reset, registry
 hive parsing on a real Windows, `win-*` online scripts on a real Windows disk, rescue-winboot,
 rescue-chroot, rescue-burnin and rescue-benchmark (tested only in a chroot without sensors, GPU or disk access), the 1.1 tools rescue-winkey, rescue-bsod, rescue-driverexport, rescue-regbackup, rescue-surfacescan (tested on fake Windows trees, generated crash dumps and an image file; the screen/keyboard test rendered on Xvfb), Prepare-RescueStick.ps1, the PhoenixPE add-ons in PEBakery.

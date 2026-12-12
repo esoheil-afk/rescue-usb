@@ -18,7 +18,9 @@ if printf '%s' "$key" | cryptsetup bitlkOpen --key-file=- "$dev" "$name" 2>/tmp/
 else
   warn "cryptsetup: $(cat /tmp/bitlk.err). Trying dislocker..."
   mkdir -p "/run/dislocker/$name"
-  dislocker -V "$dev" -p"$key" -- "/run/dislocker/$name" || die "Wrong key, or this BitLocker version is not supported."
+  # Not "-p<key>": the command line is visible to every user in ps. Without a value dislocker asks.
+  echo "dislocker asks for the recovery key again. Type it with the dashes: $(echo "$key" | tr '0-9' 'n')"
+  dislocker -V "$dev" -p -- "/run/dislocker/$name" || die "Wrong key, or this BitLocker version is not supported."
   mp="$RESCUE_MNT/$name"; mkdir -p "$mp"
   mount -o "loop,$mode" "/run/dislocker/$name/dislocker-file" "$mp" || die "Unlocked but could not mount."
 fi

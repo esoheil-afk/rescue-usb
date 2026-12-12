@@ -2,7 +2,8 @@
 # Self-test: check what works on THIS PC and save one report file to send back for fixing.
 #   rescue-selftest           full test (about a minute), then the summary
 #   rescue-selftest --quick   skip the slow parts (YARA compile, mounting partitions)
-# Read-only: it mounts partitions read-only and changes nothing on the PC's disks.
+# The PC's partitions are opened read-only (Linux journals are not replayed) and closed again;
+# the only thing written is the report, to the stick.
 # The report leaves out serial numbers, MAC addresses and Wi-Fi network names.
 source /usr/local/lib/rescue/common.sh
 need_root "$@"
@@ -35,7 +36,8 @@ else
 fi
 echo "Kernel: $(uname -r)"; echo "Command line: $(cat /proc/cmdline)"
 grep -q nomodeset /proc/cmdline && result WARN graphics "Booted with nomodeset (safe graphics): no GPU acceleration, fixed resolution"
-if ls /dev/mapper/ 2>/dev/null | grep -qi ventoy || grep -qi ventoy /proc/cmdline; then result INFO boot "Booted through Ventoy"; fi
+mapper="$(find /dev/mapper -maxdepth 1 -printf '%f ' 2>/dev/null)"
+if [[ "${mapper,,}" == *ventoy* ]] || grep -qi ventoy /proc/cmdline; then result INFO boot "Booted through Ventoy"; fi
 grep -q toram /proc/cmdline && result INFO boot "Running from RAM (toram)"
 uptime -p
 
@@ -50,7 +52,7 @@ section "Graphics and desktop"
 lspci -nnk | grep -A3 -E 'VGA|3D|Display'
 gpu_drv="$(lspci -k | grep -A3 -E 'VGA|3D|Display' | awk -F': ' '/Kernel driver in use/{print $2}' | sort -u | tr '\n' ' ')"
 if [ -n "$gpu_drv" ]; then result PASS graphics "GPU driver: $gpu_drv"; else result WARN graphics "No GPU driver loaded (basic framebuffer only)"; fi
-u=rescue; uid=$(id -u $u 2>/dev/null)
+u=rescue
 DISPLAY=:0 XAUTHORITY=/home/$u/.Xauthority T xrandr --current | grep -E 'connected|\*' | head
 bus="$(session_bus $u)"; echo "Session bus: $bus"
 if sudo -u $u env DBUS_SESSION_BUS_ADDRESS="$bus" timeout 5 dbus-send --session --dest=org.freedesktop.DBus --print-reply / org.freedesktop.DBus.ListNames >/dev/null 2>&1

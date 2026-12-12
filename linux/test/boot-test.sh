@@ -6,6 +6,7 @@ ISO="$1"; MODE="$2"; OUT="$3"; DUR="$4"; INT="${5:-60}"
 mkdir -p "$OUT"; rm -f "$OUT"/*.ppm "$OUT"/*.png
 SOCK="$OUT/qmp.sock"; rm -f "$SOCK"
 fw=()
+# shellcheck disable=SC2054  # the commas belong to QEMU option values
 case "$MODE" in
   sb)   cp /usr/share/OVMF/OVMF_VARS_4M.ms.fd "$OUT/vars.fd"
         fw=(-machine q35,smm=on -global driver=cfi.pflash01,property=secure,value=on

@@ -48,7 +48,11 @@ Desktop and Start Menu → *Microsoft Safety Scanner* runs `Run-MSERT.cmd`, whic
 1. finds the rescue stick by the `RESCUE-USB.tag` file in its root (`Prepare-RescueStick.ps1` creates it)
 2. downloads the latest `msert.exe` with `curl.exe` (the script adds curl to the image) into the stick's `Tools\` folder, so the stick gets refreshed too
 3. if there's no network, uses the existing `Tools\msert.exe`, then the copy built into the image
-4. after the scan, copies `msert.log` to `Tools\logs\msert-last.log` and appends it to `msert-history.log`
+4. checks that `msert.exe` carries a valid Authenticode signature from Microsoft Corporation, using
+   PowerShell's `Get-AuthenticodeSignature`. A wrong or missing signature: the file is deleted and
+   not run. If PE cannot check the certificate chain, you are asked. If the PE image has no
+   PowerShell (an optional PhoenixPE component), the check is skipped and the launcher says so
+5. after the scan, copies `msert.log` to `Tools\logs\msert-last.log` and appends it to `msert-history.log`
 
 Script options: *Include built-in copy* (on, about 200 MB) and *Always download latest version*
 (on, so each build bakes in the newest copy). Untick *Include built-in copy* to keep the ISO smaller.
@@ -105,7 +109,14 @@ On real hardware (Secure Boot on, through Ventoy):
   launcher's escaping was checked to round-trip exactly.
 - Couldn't reach `go.microsoft.com` from this environment, so the Safety Scanner links
   (fwlink 212732 x64 / 212733 x86) weren't tested. If they break, the build stops with a clear message.
-- Whether the Safety Scanner scans the offline Windows drive properly from PE is a test item, not a known fact.
+- What the Safety Scanner covers from PE. Microsoft documents it only for a running Windows:
+  a *Full scan* reads all files on all fixed and removable drives (not network drives), so from PE
+  it does read the PC's Windows drive as files. Its memory, running-program and startup/registry
+  checks look at the PE system (X:) itself, not at the installed Windows, so malware that only
+  shows up through those checks can be missed, and leftover autostart entries are not cleaned.
+  Microsoft's supported offline scanner is *Microsoft Defender Offline*. Use the Linux stick's
+  `rescue-winautoruns` to review the installed Windows' autostart entries.
+  Microsoft does not say whether msert.exe works in WinPE at all: test it (checklist below).
 
 ## Build log
 
