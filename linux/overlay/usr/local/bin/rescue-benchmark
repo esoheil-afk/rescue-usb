@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Benchmark: speed scores for CPU, memory, disks (read-only) and graphics, saved as benchmark.txt.
+# Compare scores with the same PC before/after a repair, or with a similar model.
+#   rescue-benchmark            ask what to run
+#   rescue-benchmark cpu ram disk gpu
+source /usr/local/lib/rescue/common.sh
+need_root "$@"
+
+parts="$*"
+if [ -z "$parts" ]; then
+  parts=$(whiptail --title "Benchmark" --checklist "What to measure (space to toggle). Takes 2-8 minutes." 15 72 4 \
+    cpu  "Processor: single and all cores (sysbench)" ON \
+    ram  "Memory speed (sysbench)" ON \
+    disk "Disk read speed, never writes (fio)" ON \
+    gpu  "Graphics: OpenGL and Vulkan (glmark2, vkmark)" ON \
+    3>&1 1>&2 2>&3) || exit 0
+  parts="${parts//\"/}"
+fi
+has() { [[ " $parts " == *" $1 "* ]]; }
+rep="$(new_report benchmark.txt)"
+out() { echo "$*" | tee -a "$rep"; }
+
+clear
+out "Rescue Linux benchmark   $(date '+%Y-%m-%d %H:%M')"
+out "CPU: $(lscpu | sed -n 's/^Model name: *//p' | head -1), $(nproc) threads"
+out "RAM: $(free -h | awk '/^Mem:/{print $2}')    GPU: $(lspci | grep -iE 'vga|3d|display' | sed 's/^[^:]*: //' | head -2 | paste -sd';')"
+out ""
+
+if has cpu; then
+  say "CPU (about 25 s)..."
+  one=$(sysbench cpu --threads=1 --time=10 run 2>/dev/null | awk '/events per second/{print $4}')
+  all=$(sysbench cpu --threads="$(nproc)" --time=10 run 2>/dev/null | awk '/events per second/{print $4}')
+  out "CPU single core:   ${one:-?} events/s   (sysbench cpu, higher is better)"
+  out "CPU all cores:     ${all:-?} events/s"
+fi
+if has ram; then
+  say "Memory (about 20 s)..."
+  rd=$(sysbench memory --memory-block-size=1M --memory-total-size=1000G --memory-oper=read --time=8 --threads="$(nproc)" run 2>/dev/null | sed -n 's/.*(\([0-9.]*\) MiB\/sec).*/\1/p')
+  wr=$(sysbench memory --memory-block-size=1M --memory-total-size=1000G --memory-oper=write --time=8 --threads="$(nproc)" run 2>/dev/null | sed -n 's/.*(\([0-9.]*\) MiB\/sec).*/\1/p')
+  out "Memory read:       ${rd:-?} MiB/s"
+  out "Memory write:      ${wr:-?} MiB/s"
+fi
+if has disk; then
+  # Every real disk of 1 GB or more (skips card readers without a card and tiny virtual devices).
+  for d in $(lsblk -dpbno NAME,TYPE,SIZE | awk '$2=="disk" && $3>=1e9 {print $1}' | grep -vE 'loop|zram|sr'); do
+    say "Disk $d (about 25 s, read-only)..."
+    j1=$(fio --name=seq --filename="$d" --readonly --direct=1 --ioengine=libaio --rw=read --bs=1M --iodepth=8 \
+         --runtime=10 --time_based --output-format=json 2>/dev/null)
+    j2=$(fio --name=rnd --filename="$d" --readonly --direct=1 --ioengine=libaio --rw=randread --bs=4k --iodepth=32 \
+         --runtime=10 --time_based --output-format=json 2>/dev/null)
+    # fio json -> number, or nothing when the read failed (error set or no data)
+    pick='import sys,json
+j=json.load(sys.stdin)["jobs"][0]
+v=j["read"][sys.argv[1]]
+print(round(v/float(sys.argv[2])) if not j["error"] and v else "")'
+    seq=$(python3 -c "$pick" bw 1024 <<<"$j1" 2>/dev/null)
+    iops=$(python3 -c "$pick" iops 1 <<<"$j2" 2>/dev/null)
+    out "Disk $d $(lsblk -dno SIZE,MODEL "$d" | xargs):"
+    if [ -z "$seq$iops" ]; then out "  could not read this disk (locked, asleep or failing; see rescue-diskhealth)"
+    else out "  sequential read: ${seq:-?} MB/s     random 4K read: ${iops:-?} IOPS"; fi
+  done
+  out "  (rough guide: hard disk 100-200 MB/s, SATA SSD ~500, NVMe 1500-7000; a USB adapter can cap these)"
+fi
+if has gpu; then
+  if ! pgrep -x Xorg >/dev/null && ! pgrep -x Xwayland >/dev/null; then
+    out "Graphics: skipped (no desktop running)"
+  else
+    if command -v glmark2 >/dev/null; then
+      say "OpenGL (glmark2, 2-4 minutes, a window opens; do not touch it)..."
+      g=$(as_desktop glmark2 -s 1280x720 2>&1)
+      out "OpenGL renderer:   $(sed -n 's/.*GL_RENDERER: *//p' <<<"$g" | head -1)"
+      out "OpenGL score:      $(sed -n 's/.*glmark2 Score: *//p' <<<"$g" | head -1)   (glmark2 1280x720)"
+    fi
+    if command -v vkmark >/dev/null; then
+      say "Vulkan (vkmark, 1-2 minutes)..."
+      v=$(as_desktop vkmark -s 1280x720 2>&1)
+      sc=$(sed -n 's/.*vkmark Score: *//p' <<<"$v" | head -1)
+      out "Vulkan score:      ${sc:-not available (no Vulkan driver for this GPU)}   (vkmark 1280x720)"
+    fi
+    out "  (llvmpipe as renderer means no GPU driver: the score is the CPU drawing, not the card)"
+  fi
+fi
+out ""
+echo "Saved: $rep"

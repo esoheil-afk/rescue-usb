@@ -36,7 +36,7 @@ clonezilla partclone fsarchiver gddrescue ddrescueview safecopy testdisk foremos
 sleuthkit guymager ewf-tools dc3dd dcfldd
 
 # --- Hardware info and testing --------------------------------------------------
-lshw hwinfo inxi dmidecode pciutils usbutils lm-sensors i2c-tools stress-ng memtester hardinfo2 cpu-x mesa-utils edid-decode fwupd acpi
+lshw hwinfo inxi dmidecode pciutils usbutils lm-sensors i2c-tools stress-ng memtester stressapptest s-tui sysbench fio glmark2-x11 vkmark hardinfo2 cpu-x mesa-utils edid-decode fwupd acpi
 
 # --- General tools ----------------------------------------------------------------
 vim nano htop btop tmux mc git python3 python3-pip python3-venv jq ripgrep fd-find 7zip unzip zip unar

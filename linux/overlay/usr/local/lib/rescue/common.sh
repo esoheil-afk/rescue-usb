@@ -82,6 +82,39 @@ session_bus() {
   done
   echo "unix:path=/run/user/$uid/bus"
 }
+# as_desktop <cmd...>: run a graphical program in the foreground as the desktop user and wait for it
+# (for benchmarks whose output we need). Output goes to this terminal; redirect it yourself.
+as_desktop() {
+  local u="${SUDO_USER:-rescue}" uid; [ "$u" = root ] && u=rescue
+  uid="$(id -u "$u" 2>/dev/null)" || { DISPLAY="${DISPLAY:-:0}" "$@"; return; }
+  sudo -u "$u" env DISPLAY="${DISPLAY:-:0}" XAUTHORITY="${XAUTHORITY:-/home/$u/.Xauthority}" \
+    XDG_RUNTIME_DIR="/run/user/$uid" DBUS_SESSION_BUS_ADDRESS="$(session_bus "$u")" "$@"
+}
+# Hottest CPU temperature in whole degrees C (coretemp, k10temp, zenpower, ARM), else any thermal zone.
+cpu_temp() {
+  local h n t max=0 f
+  for h in /sys/class/hwmon/hwmon*; do
+    n="$(cat "$h/name" 2>/dev/null)"
+    case $n in coretemp|k10temp|zenpower|cpu_thermal|acpitz) ;; *) continue ;; esac
+    for f in "$h"/temp*_input; do t=$(( $(cat "$f" 2>/dev/null || echo 0) / 1000 )); [ "$t" -gt "$max" ] && max=$t; done
+  done
+  if [ "$max" -eq 0 ]; then
+    for f in /sys/class/thermal/thermal_zone*/temp; do t=$(( $(cat "$f" 2>/dev/null || echo 0) / 1000 )); [ "$t" -gt "$max" ] && max=$t; done
+  fi
+  echo "$max"
+}
+# Graphics card temperature (amdgpu, nouveau, i915/xe when exposed), empty if unknown.
+gpu_temp() {
+  local h n f t max=0
+  for h in /sys/class/hwmon/hwmon*; do
+    n="$(cat "$h/name" 2>/dev/null)"
+    case $n in amdgpu|nouveau|radeon|i915|xe) ;; *) continue ;; esac
+    for f in "$h"/temp*_input; do t=$(( $(cat "$f" 2>/dev/null || echo 0) / 1000 )); [ "$t" -gt "$max" ] && max=$t; done
+  done
+  [ "$max" -gt 0 ] && echo "$max"
+}
+# Average current CPU clock in MHz.
+cpu_mhz() { awk -F: '/^cpu MHz/{s+=$2;n++} END{if(n) printf "%d", s/n}' /proc/cpuinfo; }
 gui_root() {
   local log; log="$(_gui_log "$1")"
   DISPLAY="${DISPLAY:-:0}" XAUTHORITY="${XAUTHORITY:-/home/${SUDO_USER:-rescue}/.Xauthority}" setsid -f "$@" >"$log" 2>&1 </dev/null

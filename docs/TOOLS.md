@@ -79,7 +79,13 @@ For SFC, DISM and chkdsk, boot the Windows PE image from the same stick ([window
 | ★ **HardInfo2**, **CPU-X** | System information and benchmarks | HWiNFO, CPU-Z |
 | ★ **inxi**, **lshw**, **hwinfo**, **dmidecode** | Full hardware report, saved to the stick | Speccy |
 | ★ **lm-sensors** | Temperatures, fans, voltages | HWMonitor |
-| ★ **stress-ng** | CPU stress test while watching temperatures | Prime95, OCCT |
+| ★ **Burn-in test** (`rescue-burnin`) | CPU + RAM + graphics card at full load for 10-120 minutes; logs temperatures, clock speed, throttling and hardware errors; PASS/WARN/FAIL report on the stick | OCCT, AIDA64 stability test |
+| ★ **Benchmark** (`rescue-benchmark`) | Speed scores: CPU single/all cores, memory, disk read (never writes), OpenGL and Vulkan | Cinebench, CrystalDiskMark, 3DMark |
+| ★ **s-tui** | Live terminal graphs of CPU load, clock, temperature and power | HWiNFO sensors + Prime95 |
+| ★ **stress-ng** | CPU stress test that checks its own results (`--verify`) | Prime95, OCCT |
+| **stressapptest** | Google's memory stress test, catches RAM that fails only under load | MemTest under Windows load |
+| **glmark2**, **vkmark** | OpenGL and Vulkan graphics benchmarks and load | 3DMark, FurMark (lighter) |
+| **sysbench**, **fio** | CPU/memory scores; disk speed tests | Cinebench, CrystalDiskMark |
 | ★ **memtester**, **Memtest86+** (boot menu) | RAM tests | MemTest86 |
 | **fwupd** | Firmware updates from LVFS for supported devices | Vendor update tools |
 

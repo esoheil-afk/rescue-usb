@@ -79,7 +79,7 @@ Verified by the owner on a real laptop (Dec 2026): boots, Wi-Fi driver works, me
 Not yet verified anywhere: Falkon window on real hardware after the D-Bus fix, ClamAV update and
 scanning, `rescue-get-extras` on real internet, BitLocker unlock, chntpw password reset, registry
 hive parsing on a real Windows, `win-*` online scripts on a real Windows disk, rescue-winboot,
-rescue-chroot, Prepare-RescueStick.ps1, the PhoenixPE add-ons in PEBakery.
+rescue-chroot, rescue-burnin and rescue-benchmark (tested only in a chroot without sensors, GPU or disk access), Prepare-RescueStick.ps1, the PhoenixPE add-ons in PEBakery.
 
 ## Working with the owner
 

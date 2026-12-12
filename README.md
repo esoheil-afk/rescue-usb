@@ -28,7 +28,7 @@ of a Windows PE image, it runs a full, current Linux.
 | Windows recovery | BitLocker unlock with the recovery key, local password reset (chntpw), offline registry editing, UEFI boot repair, copying user files off a dead PC |
 | Linux recovery | chroot into the installed system, GRUB reinstall, fsck, LUKS unlock, RAID assembly, LVM activation |
 | Disks and data | GParted (resize and extend partitions, including Windows C:), GNOME Disks, SMART/NVMe health, Clonezilla, ddrescue, TestDisk, PhotoRec, secure erase (nwipe) |
-| Hardware | System report (inxi, lshw), sensors, CPU stress test, RAM test, Memtest86+ at boot |
+| Hardware | Burn-in test (CPU + RAM + GPU, PASS/FAIL report), benchmarks (CPU, RAM, disk, OpenGL/Vulkan), sensors, system report, Memtest86+ at boot |
 | Network and remote help | Wi-Fi, wired and mobile setup; SSH and VNC for remote help; RustDesk, Remmina, nmap, mtr, iperf3, Wireshark |
 | Cloud and Kubernetes | kubectl, k9s, helm, kubectx/kubens, stern, ansible, rclone |
 | Online scripts | Repair scripts downloaded from this repository on demand, SHA256-checked and shown to you before they run ([list](scripts/README.md)) |
