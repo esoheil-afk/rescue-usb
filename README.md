@@ -58,7 +58,7 @@ stick without knowing Linux.** As far as we know, no other free rescue stick put
 | Linux recovery | chroot into the installed system, GRUB reinstall, fsck, LUKS unlock, RAID assembly, LVM activation |
 | Disks and data | GParted (resize and extend partitions, including Windows C:), GNOME Disks, SMART/NVMe health, Clonezilla, ddrescue, TestDisk, PhotoRec, secure erase (nwipe) |
 | Hardware | Burn-in test (CPU + RAM + GPU, PASS/FAIL report), benchmarks (CPU, RAM, disk, OpenGL/Vulkan), disk surface scan, monitor and keyboard tests, sensors, system report, Memtest86+ at boot |
-| Network and remote help | Wi-Fi, wired and mobile setup; SSH and VNC for remote help; RustDesk, Remmina, nmap, mtr, iperf3, Wireshark |
+| Network and remote help | Wi-Fi, wired and mobile setup; SSH and VNC for remote help; RustDesk, Remmina, nmap, mtr, iperf3, Wireshark; Falkon browser, Brave on demand |
 | Cloud and Kubernetes | kubectl, k9s, helm, kubectx/kubens, stern, ansible, rclone |
 | Online scripts | Repair scripts downloaded from this repository on demand, SHA256-checked and shown to you before they run ([list](scripts/README.md)) |
 | Text and code editing | **Notepad Next**, a free rebuild of Notepad++ with its look, tabs, syntax colours, regex search and replace, macros and encodings; Geany, Mousepad, Meld (compare), GHex (hex) |

@@ -82,6 +82,20 @@ get_notepadnext() {
   ok notepadnext "$v ($(du -sh "$DEST/notepadnext" | cut -f1) unpacked)"
 }
 
+get_brave() {
+  # Brave browser, from Brave's own signed APT repository (about 120 MB). Never in the ISO (too big
+  # for the 2 GiB release limit): menu 7 installs it into RAM on first use.
+  command -v apt-get >/dev/null || return 1
+  local k=/usr/share/keyrings/brave-browser-archive-keyring.gpg
+  $C -o "$TMP/brave.gpg" https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg || return 1
+  install -m644 "$TMP/brave.gpg" "$k"
+  echo "deb [arch=amd64 signed-by=$k] https://brave-browser-apt-release.s3.brave.com/ stable main" \
+    >/etc/apt/sources.list.d/brave-browser-release.list
+  apt-get update -qq >/dev/null 2>&1 || return 1
+  DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends brave-browser >/dev/null || return 1
+  ok brave "$(dpkg-query -W -f '${Version}' brave-browser)"
+}
+
 get_yara_rules() {
   # Florian Roth's signature-base: YARA rules for malware, webshells and hack tools (Detection Rule License 1.1).
   rm -rf "$TMP/sb"
@@ -120,6 +134,7 @@ get_clamav_db() {
   ok clamav_db "$(sigtool --info /var/lib/clamav/daily.c[lv]d 2>/dev/null | awk '/^Build time/{print $3,$4,$5}')"
 }
 
+# brave is left out of the default list: it is large and only installed when asked for (menu 7).
 ITEMS="${*:-kubectl k9s kubectx stern helm rustdesk notepadnext yara_rules netbootxyz clamav_db}"
 for i in $ITEMS; do
   echo "--- $i"

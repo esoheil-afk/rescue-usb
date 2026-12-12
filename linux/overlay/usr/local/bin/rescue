@@ -175,12 +175,20 @@ menu_online() {
       scripts "Run a script from your online toolbox (hash-checked)" \
       extras  "Download extra tools (k9s, helm, RustDesk, rules...)" \
       browser "Web browser (Falkon)" \
+      brave   "Brave browser (downloads on first use, ~120 MB)" \
       netboot "How to boot more tools from the internet (netboot.xyz)" \
       3>&1 1>&2 2>&3); do
     case $c in
       scripts) run rescue-online ;;
       extras) run rescue-get-extras ;;
       browser) gui falkon ;;
+      brave)
+        if ! command -v brave-browser >/dev/null; then
+          clear; online || { run echo "Brave needs internet. Connect first (menu 1)."; continue; }
+          say "Downloading Brave (about 120 MB, a minute or two)..."; rescue-get-extras brave
+          command -v brave-browser >/dev/null || { pause; continue; }
+        fi
+        gui brave-browser ;;
       netboot) wt --title netboot.xyz --msgbox "netboot.xyz loads a menu from the internet that boots dozens of other tools and installers (Clonezilla, GParted, SystemRescue, memtest, Linux installers...).\n\nTo use it: run 'Download/refresh extra tools' here once while online. That saves netboot.xyz.iso on the stick. Then reboot and pick it in the Ventoy menu.\n(If this image was built with it, it is also under 'More tools' in this image's boot menu.)\n\nNeeds a wired network (DHCP). Secure Boot must be off for it." 18 74 ;;
     esac
   done
