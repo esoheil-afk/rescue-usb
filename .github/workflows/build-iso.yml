@@ -79,10 +79,22 @@ jobs:
           {
             echo "Rescue Linux $ver, built by GitHub Actions run $GITHUB_RUN_NUMBER."
             echo
-            echo "Check the download: compare its SHA256 with the .sha256 file."
-            echo "If the ISO was split into .part files, join them first:"
-            echo "  Windows (PowerShell): cmd /c \"copy /b <name>.iso.part0 + <name>.iso.part1 <name>.iso\""
-            echo "  Linux/macOS: cat <name>.iso.part* > <name>.iso"
+            iso="rescue-linux-$ver-amd64.iso"
+            echo "**Download** \`$iso\`, copy it onto a Ventoy stick and boot it. Check the download in PowerShell:"
+            echo
+            echo '```powershell'
+            echo "(Get-FileHash .\\$iso).Hash  # compare with the .sha256 file"
+            echo '```'
+            if ls "$iso".part* >/dev/null 2>&1; then
+              plus=$(ls "$iso".part* | sort | paste -sd+ | sed 's/+/ + /g')
+              echo
+              echo "This ISO is split into parts (GitHub's 2 GiB file limit). Download all parts into one folder and join them:"
+              echo
+              echo '```powershell'
+              echo "cmd /c \"copy /b $plus $iso\""
+              echo '```'
+              echo 'On Linux or macOS: `cat '"$iso"'.part* > '"$iso"'`'
+            fi
             echo
             echo '```'
             cat BUILD-NOTES.txt
