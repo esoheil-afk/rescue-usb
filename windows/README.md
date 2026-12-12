@@ -67,7 +67,7 @@ script never formats anything. It refuses to run unless the drive is a USB disk 
 
 ```powershell
 # After a new build: copy the ISOs and refresh the scanner
-.\Prepare-RescueStick.ps1 -Drive E: -PhoenixIso "C:\PhoenixPE\Workbench\PhoenixPE\ISO\PhoenixPE.iso" -EsetIso "D:\eset_sysrescue_live_enu.iso" -LinuxIso "D:\rescue-linux-2026.12.10-amd64.iso"
+.\Prepare-RescueStick.ps1 -Drive E: -PhoenixIso "C:\PhoenixPE\Workbench\PhoenixPE\ISO\PhoenixPE.iso" -LinuxIso "D:\rescue-linux-2026.12.10-amd64.iso"
 
 # Before each job: refresh the scanner only (about 200 MB download)
 .\Prepare-RescueStick.ps1 -Drive E:
@@ -96,7 +96,7 @@ On real hardware (Secure Boot on, through Ventoy):
 - [ ] Launcher finds the stick (says "Rescue stick found at X:") and saves the log to `Tools\logs`
 - [ ] `manage-bde -unlock C: -RecoveryPassword <key>` on a test BitLocker drive
 - [ ] Full Safety Scanner scan covers the internal Windows drive (check `msert-last.log`)
-- [ ] ESET SysRescue Live boots from the same stick and updates its signatures
+- [ ] An extra rescue ISO given with `-ExtraIso` boots from the same stick
 
 ## Not verified here
 

@@ -29,11 +29,11 @@ installs while they are offline.
 | Network | NetworkManager (Wi-Fi/wired/mobile), Falkon browser, nmap, Wireshark, mtr, iperf3, FileZilla, rclone, SMB | menu 1 |
 | Remote | SSH server, x11vnc screen sharing, Remmina RDP/VNC client, RustDesk (fetched online) | menu 1 |
 | Utility launcher from the web | netboot.xyz (boots dozens of tools from the internet): `rescue-get-extras` saves `netboot.xyz.iso` on the stick for the Ventoy menu. Plus **your own script toolbox** with SHA256 checking | `rescue-online`, menu 7 |
-| New: Kubernetes / cloud | kubectl built in; k9s, kubectx/kubens, stern, helm fetched on first use; ansible, ssh, rclone | menu 9, `rescue-get-extras` |
+| New: Kubernetes / cloud | kubectl, k9s, kubectx/kubens, stern, helm included in GitHub releases (`rescue-get-extras` fetches any that are missing); ansible, ssh, rclone | menu 9, `rescue-get-extras` |
 
 **What still needs PhoenixPE (Windows-native):** SFC/DISM, a real `chkdsk /f`, `bcdboot` to rebuild
 a missing BCD store, and the Windows-engine scanners (Emsisoft, Microsoft Safety Scanner). Keep both
-ISOs on the same Ventoy stick, plus ESET SysRescue Live as a commercial-engine second opinion.
+ISOs on the same Ventoy stick.
 
 ## The stick
 
@@ -43,7 +43,6 @@ Everything goes on one Ventoy stick:
 <Ventoy stick>
 ├── rescue-linux-YYYY.MM.DD-amd64.iso   this image
 ├── PhoenixPE-YYYY-MM-DD.iso            Windows-native repair (earlier kit)
-├── eset_sysrescue_live_enu.iso         second-opinion scanner
 ├── netboot.xyz.iso                     optional: saved by rescue-get-extras when online
 ├── RESCUE-USB.tag                      marker: tools find the stick by this file
 ├── online-sources.conf                 optional: your script toolbox indexes

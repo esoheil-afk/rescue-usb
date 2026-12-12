@@ -10,7 +10,7 @@ trusted.** It works like Hiren's BootCD PE: boot the broken PC from the stick, p
 menu, and fix the installed system while it is switched off. The difference is underneath: instead
 of a Windows PE image, it runs a full, current Linux.
 
-- **Light.** The desktop uses about 0.7 GB of RAM after boot (measured in a VM) and the ISO is 1.9 GB.
+- **Light.** The desktop uses about 0.7 GB of RAM after boot (measured in a VM) and the ISO is about 2 GB.
   No Windows PE licensing or driver injection to deal with.
 - **Keeps itself up to date.** GitHub rebuilds it on the 1st of every month from Ubuntu 26.04 LTS, so
   the kernel, drivers, scanners and tools are never years old.
@@ -91,11 +91,24 @@ caps, and all of them work on NTFS. **[Full list of 100+ tools →](docs/TOOLS.m
 
 1. **Download** the ISO from [Releases](https://github.com/esoheil-afk/rescue-usb/releases/latest) and
    check it against its `.sha256` file.
-2. **Install [Ventoy](https://www.ventoy.net)** on a USB stick (16 GB or more) and copy the ISO onto it.
-   Optionally, add a Windows PE image and the ESET SysRescue ISO for a second opinion.
+   If the release has `.part0`, `.part1` files instead of one ISO, join them first (the command is in
+   the release notes).
+2. **Install [Ventoy](https://www.ventoy.net)** on a USB stick (16 GB or more, with Secure Boot support
+   ticked in Ventoy's options) and copy the ISO onto it. Optionally add a Windows PE image such as
+   Hiren's BootCD PE for the Windows-only jobs.
 3. **Boot** the PC from the stick (usually F12, F11, F8 or Esc at power-on) and pick
-   `rescue-linux-...iso`. Secure Boot can stay on.
+   `rescue-linux-...iso`. Secure Boot can stay on. The first time on each PC with Secure Boot,
+   Ventoy shows a blue "Verification failed" screen: choose **Enroll key from disk**, open
+   `VTOYEFI`, pick `ENROLL_THIS_KEY_IN_MOKMANAGER.cer`, confirm, and reboot. This is a one-time step.
 4. The **Rescue Toolkit** opens by itself. Start with **T Self-test** to see what works on that PC.
+5. **Once online, update the virus signatures** (menu 2, Update). The ClamAV database (a few
+   hundred MB) is not inside the ISO; it is saved on the stick and reused after that.
+
+**Requirements:** a 64-bit Intel or AMD PC (UEFI or legacy BIOS). ARM PCs and Apple Silicon Macs
+can't boot it. Menus are in English with a US keyboard layout.
+
+**Updating the stick:** download the new ISO from Releases, copy it onto the stick and delete the old
+one. Reports, virus signatures and settings on the stick are kept.
 
 To keep reports and virus signatures on the stick, create an empty file named `RESCUE-USB.tag` in
 the stick's root, or run [`windows/Prepare-RescueStick.ps1`](windows/README.md), which does it for you.
@@ -103,8 +116,8 @@ the stick's root, or run [`windows/Prepare-RescueStick.ps1`](windows/README.md),
 ## Compared with Hiren's BootCD PE
 
 Hiren's BootCD PE is excellent, actively maintained, and this project borrows its idea. Rescue Linux
-is not meant to replace it: it is another option, built on Linux, that starts quicker and needs
-less memory than a Windows PE system. Pick whichever suits the job: one stick can hold both.
+is not meant to replace it: it is another option, built on Linux, that is lighter on memory and
+does not have to load a whole Windows image before the desktop appears. Pick whichever suits the job: one stick can hold both.
 
 | | Hiren's BootCD PE | Rescue Linux |
 |---|---|---|
@@ -161,6 +174,15 @@ Each of them asks first, but back up anything important before repairing a disk.
 the script, and asks before running it.
 
 **Does it work on Macs?** Apple Silicon Macs can't boot it. Intel Macs may; that hasn't been tested.
+
+**It doesn't see the PC's internal disk.** Many new laptops ship with Intel RST / VMD ("RAID On")
+switched on in the BIOS, which hides NVMe disks from Linux (the self-test warns about it). Switching it
+to AHCI fixes that, but Windows may then fail to boot until it is switched back: change it only for
+the rescue session and set it back afterwards, or ask before changing it on someone else's PC.
+
+**Is it updated automatically?** Yes. GitHub rebuilds and publishes a new ISO on the 1st of every
+month with the latest Ubuntu packages, security fixes, tools and malware rules. Online scripts update
+as soon as they change here. Your stick only changes when you copy a new ISO onto it.
 
 **How was it made?** It was designed and tested with [Claude Code](https://claude.com/claude-code),
 Anthropic's AI coding tool, and is tried on real hardware by its maintainer. All of the code is here

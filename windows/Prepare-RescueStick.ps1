@@ -10,12 +10,12 @@
       - creates Tools\ and Tools\logs\
       - downloads a fresh Microsoft Safety Scanner into Tools\ and checks its Microsoft signature
       - copies a new PhoenixPE ISO under a dated name, keeping the older ones (it deletes nothing)
-      - copies the ESET SysRescue Live ISO and the Rescue Linux ISO if given
+      - copies the Rescue Linux ISO and any other rescue ISOs (-ExtraIso) if given
       - writes <iso>.sha256 next to each ISO it copies, and Tools\stick-manifest.txt (files, sizes, SHA256, msert version)
 
 .EXAMPLE
     # First fill, after a new PhoenixPE build:
-    .\Prepare-RescueStick.ps1 -Drive E: -PhoenixIso C:\PhoenixPE\Workbench\PhoenixPE\ISO\PhoenixPE.iso -EsetIso D:\Downloads\eset_sysrescue_live_enu.iso -LinuxIso D:\Downloads\rescue-linux-2026.12.10-amd64.iso
+    .\Prepare-RescueStick.ps1 -Drive E: -PhoenixIso C:\PhoenixPE\Workbench\PhoenixPE\ISO\PhoenixPE.iso -ExtraIso D:\Downloads\other-rescue.iso -LinuxIso D:\Downloads\rescue-linux-2026.12.10-amd64.iso
 
 .EXAMPLE
     # Before each job: just refresh the Safety Scanner (it expires after 10 days)
@@ -25,7 +25,7 @@
 param(
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z]:?$')][string]$Drive,
     [string]$PhoenixIso,
-    [string]$EsetIso,
+    [Alias('EsetIso')][string[]]$ExtraIso,   # any other rescue ISOs to copy (ESET SysRescue Live was discontinued in 2023)
     [string]$LinuxIso,
     [switch]$SkipMsert,
     [switch]$Force   # skip the "is this really the Ventoy stick?" check
@@ -99,7 +99,7 @@ if ($PhoenixIso) {
         $all | ForEach-Object { Write-Warning "  $($_.Name)" }
     }
 }
-if ($EsetIso) { Copy-Iso $EsetIso (Split-Path $EsetIso -Leaf) }
+foreach ($x in $ExtraIso) { if ($x) { Copy-Iso $x (Split-Path $x -Leaf) } }
 if ($LinuxIso) { Copy-Iso $LinuxIso (Split-Path $LinuxIso -Leaf) }   # rescue-linux-YYYY.MM.DD-amd64.iso keeps its dated name
 
 # --- Manifest ----------------------------------------------------------------------------------------
