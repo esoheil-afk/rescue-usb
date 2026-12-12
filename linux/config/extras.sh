@@ -13,11 +13,27 @@ mkdir -p "$DEST"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 C="curl -fsSL --retry 2 --connect-timeout 20"
 
-ok()   { echo "OK      $1 $2" | tee -a "$STATUS.new"; }
+ok()   { echo "OK      $1 $2" | tee -a "$STATUS.new"; }   # $2 also says how the download was checked
 fail() { echo "MISSING $1 ($2) - run rescue-get-extras when online" | tee -a "$STATUS.new"; }
 
 # Tag of a GitHub repo's latest release, from the redirect of /releases/latest (no API token needed).
 gh_latest() { $C -o /dev/null -w '%{url_effective}' "https://github.com/$1/releases/latest" | sed 's|.*/tag/||'; }
+
+# gh_digest <owner/repo> <tag> <asset name>: the SHA256 GitHub itself computed when the file was
+# uploaded (shown for every release asset since June 2025). Used where a project publishes no
+# checksum file. It proves the download is the file the project uploaded, not that the upload was
+# genuine. Prints nothing if GitHub has no digest for it.
+gh_digest() {
+  $C -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/$1/releases/tags/$2" 2>/dev/null |
+    python3 -c 'import json,sys
+try: rel = json.load(sys.stdin)
+except ValueError: sys.exit(1)
+for a in rel.get("assets", []):
+    d = a.get("digest") or ""
+    if a.get("name") == sys.argv[1] and d.startswith("sha256:"): print(d[7:])' "$3"
+}
+# check_sum <file> <sha256>: fails if the sum is empty or different.
+check_sum() { [[ "$2" =~ ^[0-9a-f]{64}$ ]] && echo "$2  $1" | sha256sum -c --quiet; }
 
 get_kubectl() {
   local v; v="$($C https://dl.k8s.io/release/stable.txt)" || return 1
@@ -36,17 +52,28 @@ get_k9s() {
 
 get_kubectx() {
   local v; v="$(gh_latest ahmetb/kubectx)" || return 1
+  local sums="" how
+  $C -o "$TMP/kubectx.sums" "https://github.com/ahmetb/kubectx/releases/download/$v/checksums.txt" 2>/dev/null && sums="$TMP/kubectx.sums"
   for t in kubectx kubens; do
-    $C -o "$TMP/$t.tgz" "https://github.com/ahmetb/kubectx/releases/download/$v/${t}_${v}_linux_x86_64.tar.gz" || return 1
+    local a="${t}_${v}_linux_x86_64.tar.gz" sum
+    $C -o "$TMP/$t.tgz" "https://github.com/ahmetb/kubectx/releases/download/$v/$a" || return 1
+    if [ -n "$sums" ]; then sum="$(awk -v a="$a" '$2==a{print $1}' "$sums")"; how="checksums.txt"
+    else sum="$(gh_digest ahmetb/kubectx "$v" "$a")"; how="GitHub asset digest"; fi
+    check_sum "$TMP/$t.tgz" "$sum" || { echo "kubectx: $a does not match its $how"; return 1; }
     tar -xzf "$TMP/$t.tgz" -C "$TMP" "$t" && install -m755 "$TMP/$t" "$BIN/$t" || return 1
   done
-  ok kubectx "$v"
+  ok kubectx "$v (sha256 checked: $how)"
 }
 
 get_stern() {
   local v; v="$(gh_latest stern/stern)" || return 1
-  $C -o "$TMP/stern.tgz" "https://github.com/stern/stern/releases/download/$v/stern_${v#v}_linux_amd64.tar.gz" || return 1
-  tar -xzf "$TMP/stern.tgz" -C "$TMP" stern && install -m755 "$TMP/stern" "$BIN/stern"; ok stern "$v"
+  local a="stern_${v#v}_linux_amd64.tar.gz" sum how="checksums.txt"
+  $C -o "$TMP/stern.tgz" "https://github.com/stern/stern/releases/download/$v/$a" || return 1
+  if $C -o "$TMP/stern.sums" "https://github.com/stern/stern/releases/download/$v/checksums.txt" 2>/dev/null; then
+    sum="$(awk -v a="$a" '$2==a{print $1}' "$TMP/stern.sums")"
+  else sum="$(gh_digest stern/stern "$v" "$a")"; how="GitHub asset digest"; fi
+  check_sum "$TMP/stern.tgz" "$sum" || { echo "stern: $a does not match its $how"; return 1; }
+  tar -xzf "$TMP/stern.tgz" -C "$TMP" stern && install -m755 "$TMP/stern" "$BIN/stern"; ok stern "$v (sha256 checked: $how)"
 }
 
 get_helm() {
@@ -59,9 +86,12 @@ get_helm() {
 get_rustdesk() {
   command -v dpkg >/dev/null || return 1
   local v; v="$(gh_latest rustdesk/rustdesk)" || return 1
-  $C -o "$TMP/rustdesk.deb" "https://github.com/rustdesk/rustdesk/releases/download/$v/rustdesk-$v-x86_64.deb" || return 1
+  local a="rustdesk-$v-x86_64.deb"
+  $C -o "$TMP/rustdesk.deb" "https://github.com/rustdesk/rustdesk/releases/download/$v/$a" || return 1
+  # RustDesk publishes no checksum file or signature; GitHub's own digest of the asset is the check.
+  check_sum "$TMP/rustdesk.deb" "$(gh_digest rustdesk/rustdesk "$v" "$a")" || { echo "rustdesk: no matching GitHub digest for $a"; return 1; }
   DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$TMP/rustdesk.deb" >/dev/null || return 1
-  ok rustdesk "$v"
+  ok rustdesk "$v (sha256 checked: GitHub asset digest; RustDesk publishes no checksums)"
 }
 
 get_yara_rules() {
@@ -77,22 +107,31 @@ get_yara_rules() {
   [ -d "$TMP/sb/yara" ] || return 1
   rm -rf "$DEST/signature-base"; mkdir -p "$DEST/signature-base"
   cp -r "$TMP/sb/yara" "$TMP/sb/LICENSE" "$DEST/signature-base/" 2>/dev/null || cp -r "$TMP/sb/yara" "$DEST/signature-base/"
-  ok yara_rules "$(date +%Y-%m-%d) ($(ls "$DEST/signature-base/yara" | wc -l) rule files)"
+  local commit=""; [ -d "$TMP/sb/.git" ] && commit=" commit $(git -C "$TMP/sb" rev-parse --short HEAD)"
+  ok yara_rules "$(date +%Y-%m-%d)$commit ($(find "$DEST/signature-base/yara" -maxdepth 1 -type f | wc -l) rule files; no checksum published: fetched over HTTPS from GitHub only)"
 }
 
 get_netbootxyz() {
   $C -o "$TMP/nbx.efi" https://boot.netboot.xyz/ipxe/netboot.xyz.efi || return 1
   $C -o "$TMP/nbx.lkrn" https://boot.netboot.xyz/ipxe/netboot.xyz.lkrn || return 1
+  # netboot.xyz publishes SHA256 sums of each build next to the files.
+  $C -o "$TMP/nbx.sums" https://boot.netboot.xyz/ipxe/netboot.xyz-sha256-checksums.txt || { echo "netboot.xyz: no checksum file"; return 1; }
+  local f sum
+  for f in efi lkrn; do
+    sum="$(awk -v a="netboot.xyz.$f" '{n=$2; sub(/^.*\//,"",n); sub(/^\*/,"",n)} n==a{print $1; exit}' "$TMP/nbx.sums")"
+    check_sum "$TMP/nbx.$f" "$sum" || { echo "netboot.xyz.$f does not match the published checksum"; return 1; }
+  done
   install -m644 "$TMP/nbx.efi" "$DEST/netboot.xyz.efi"; install -m644 "$TMP/nbx.lkrn" "$DEST/netboot.xyz.lkrn"
   # On the running stick the ISO's boot menu cannot change, so also put netboot.xyz.iso on the
   # Ventoy stick itself: Ventoy lists it next to the other ISOs.
   if [ -z "${RESCUE_BUILD:-}" ] && [ -f /usr/local/lib/rescue/common.sh ]; then
-    local stick; stick="$(source /usr/local/lib/rescue/common.sh; report_dir)/.."
-    if [ -f "$stick/RESCUE-USB.tag" ] && $C -o "$TMP/nbx.iso" https://boot.netboot.xyz/ipxe/netboot.xyz.iso; then
+    local stick; stick="$(source /usr/local/lib/rescue/common.sh; stick_dir)"
+    sum="$(awk '{n=$2; sub(/^.*\//,"",n); sub(/^\*/,"",n)} n=="netboot.xyz.iso"{print $1; exit}' "$TMP/nbx.sums")"
+    if [ -f "$stick/RESCUE-USB.tag" ] && $C -o "$TMP/nbx.iso" https://boot.netboot.xyz/ipxe/netboot.xyz.iso && check_sum "$TMP/nbx.iso" "$sum"; then
       cp "$TMP/nbx.iso" "$stick/netboot.xyz.iso" && echo "Saved netboot.xyz.iso to the stick: pick it in the Ventoy menu."
     fi
   fi
-  ok netbootxyz "$(date +%Y-%m-%d)"
+  ok netbootxyz "$(date +%Y-%m-%d) (sha256 checked: netboot.xyz-sha256-checksums.txt)"
 }
 
 get_clamav_db() {

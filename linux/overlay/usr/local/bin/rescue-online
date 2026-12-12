@@ -1,33 +1,58 @@
 #!/usr/bin/env bash
-# Online script toolbox: run scripts published in a web index, after checking their SHA256.
+# Online script toolbox: run scripts published in a web index, after checking the index's
+# signature and each script's SHA256.
 #
-# Sources (one per line, "Name|https://.../index.txt"), first file found wins:
+# Sources (one per line, "Name|https://.../index.txt[|minisign public key]"), first file found wins:
 #   <stick>/online-sources.conf      edit on any PC, no rebuild needed
 #   /etc/rescue/online-sources.conf  built into the image
+# The project's own index is checked with the public key in /etc/rescue/online-scripts.pub.
+# A source with a key: index.txt.minisig (next to index.txt) must be a valid minisign signature, or
+# the index is refused. A source without a key is "unsigned": it needs an extra confirmation.
 # Index format, one script per line:
-#   name|https://.../script.sh|<sha256 of the script>|description
-# A script whose hash does not match is refused. You see the script before it runs.
+#   name|https://.../script.sh|<sha256 of the script>|description[|minimum Rescue Linux version]
+# A script whose hash does not match, or that needs a newer stick, is refused. You see it before it runs.
 source /usr/local/lib/rescue/common.sh
 need_root "$@"
 online || die "No network. Connect first (menu 1)."
 
 conf=""
-for f in "$(report_dir)/../online-sources.conf" /etc/rescue/online-sources.conf; do
+sd="$(stick_dir)"
+for f in ${sd:+"$sd/online-sources.conf"} /etc/rescue/online-sources.conf; do
   [ -f "$f" ] && grep -qvE '^\s*(#|$)' "$f" && { conf="$f"; break; }
 done
 [ -n "$conf" ] || die "No script sources configured. Add a line 'Name|https://.../index.txt' to online-sources.conf in the root of the rescue stick (see /etc/rescue/online-sources.conf)."
 
-args=(); while IFS='|' read -r name url; do
+OWNKEY="https://raw.githubusercontent.com/esoheil-afk/rescue-usb/main/scripts/index.txt"
+args=(); declare -A KEY
+while IFS='|' read -r name url key; do
   [[ "$name" =~ ^\s*(#|$) ]] && continue; args+=("$url" "$name")
+  # The project's own index: its key is built into the image.
+  [ -z "$key" ] && [ "$url" = "$OWNKEY" ] && [ -s /etc/rescue/online-scripts.pub ] && key="$(grep -m1 -v '^untrusted comment' /etc/rescue/online-scripts.pub)"
+  KEY[$url]="$(echo "$key" | tr -d '[:space:]')"
 done <"$conf"
 src="$(whiptail --title "Script sources" --menu "From $conf" 18 78 8 "${args[@]}" 3>&1 1>&2 2>&3)" || exit 0
 
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 curl -fsSL --max-time 30 -o "$tmp/index.txt" "$src" || die "Could not download $src"
+if [ -n "${KEY[$src]}" ]; then
+  command -v minisign >/dev/null || die "minisign is missing from this image, so the signature of $src cannot be checked. Not using it."
+  curl -fsSL --max-time 30 -o "$tmp/index.txt.minisig" "$src.minisig" || die "$src has no signature file ($src.minisig). Refusing it: a signed source must always be signed."
+  minisign -Vq -P "${KEY[$src]}" -m "$tmp/index.txt" -x "$tmp/index.txt.minisig" \
+    || die "The signature of $src is NOT valid. The index may have been tampered with. Not using it."
+  say "Index signature OK."
+else
+  whiptail --defaultno --title "UNSIGNED source" --yesno "WARNING: '$src' is not signed.\n\nThe SHA256 check only proves the scripts match this index. Whoever controls that web address can change both, and the scripts run as root on this PC.\n\nUse it only if you control or fully trust it. To sign it, add its minisign public key as a third field in online-sources.conf.\n\nUse this unsigned source anyway?" 17 76 || exit 0
+fi
+# This stick's version, to compare with each script's minimum (dev builds are dated and pass).
+myver="$(sed 's/^v//; s/-.*//' /etc/rescue-version 2>/dev/null)"
 args=(); declare -A URL SUM
-while IFS='|' read -r name url sum desc; do
+while IFS='|' read -r name url sum desc minver; do
   [[ "$name" =~ ^\s*(#|$) ]] && continue
   [[ "$sum" =~ ^[0-9a-fA-F]{64}$ ]] || { warn "Skipping $name: no valid SHA256 in the index."; continue; }
+  if [ -n "${minver:-}" ] && [ "$(printf '%s\n%s\n' "${minver#v}" "${myver:-0}" | sort -V | head -1)" != "${minver#v}" ]; then
+    warn "Skipping $name: it needs Rescue Linux ${minver#v} or newer; this stick is ${myver:-unknown}. Download the new ISO."
+    continue
+  fi
   URL[$name]="$url"; SUM[$name]="${sum,,}"; args+=("$name" "${desc:-}")
 done <"$tmp/index.txt"
 [ ${#args[@]} -gt 0 ] || die "The index has no usable entries."

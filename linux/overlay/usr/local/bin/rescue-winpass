@@ -8,17 +8,22 @@ need_root "$@"
 
 dev="$(pick_part "Windows partition" 'ntfs')" || exit 1
 mp="$(mount_part "$dev" rw)" || die "Could not mount $dev"
-touch "$mp/.rescue-w" 2>/dev/null && rm -f "$mp/.rescue-w" || die "$dev is read-only (Windows hibernated or Fast Startup). Shut Windows down fully, or run chkdsk from PhoenixPE."
 is_windows_root "$mp" || die "No Windows installation on $dev."
 cfg="$(ipath "$mp" 'Windows\System32\config')"
-bk="$(dirname "$(new_report x)")/registry-backup"
-mkdir -p "$bk"; cp -a "$cfg/SAM" "$cfg/SYSTEM" "$cfg/SOFTWARE" "$cfg/SECURITY" "$bk/" 2>/dev/null
+bk="$(dirname "$(new_report x "$mp")")/registry-backup"
+mkdir -p "$bk" && chmod 700 "$bk" || die "Could not create the backup folder $bk; nothing was changed."
+for h in SAM SYSTEM SOFTWARE SECURITY; do
+  [ -f "$cfg/$h" ] || die "$h hive not found in $cfg; nothing was changed."
+  cp -a "$cfg/$h" "$bk/" || die "Backing up the $h hive to $bk failed (stick full or read-only?); nothing was changed."
+done
 say "Registry hives backed up to $bk"
+warn "This backup holds the Windows password hashes (SAM and SECURITY). Delete the folder once Windows works again, and do not share it or leave it on a stick others use."
 
 if [ "${1:-}" = --registry ]; then
-  c=$(whiptail --menu "Hive to edit" 14 60 5 SOFTWARE "machine software" SYSTEM "services, drivers" \
-      $(for u in "$(ipath "$mp" Users)"/*/; do n=$(basename "$u"); [ -f "$u/NTUSER.DAT" ] && echo "$n" "user $n"; done) 3>&1 1>&2 2>&3) || exit 0
-  case $c in SOFTWARE|SYSTEM) hive="$cfg/$c" ;; *) hive="$(ipath "$mp" "Users\\$c\\NTUSER.DAT")"; cp -a "$hive" "$bk/NTUSER-$c.DAT" ;; esac
+  items=(SOFTWARE "machine software" SYSTEM "services, drivers")
+  for u in "$(ipath "$mp" Users)"/*/; do n="$(basename "$u")"; [ -f "$u/NTUSER.DAT" ] && items+=("$n" "user $n"); done
+  c=$(whiptail --menu "Hive to edit" 16 60 8 "${items[@]}" 3>&1 1>&2 2>&3) || exit 0
+  case $c in SOFTWARE|SYSTEM) hive="$cfg/$c" ;; *) hive="$(ipath "$mp" "Users\\$c\\NTUSER.DAT")"; cp -a "$hive" "$bk/NTUSER-$c.DAT" || die "Could not back up $c's NTUSER.DAT; nothing was changed." ;; esac
   echo "chntpw registry editor: 'ls', 'cd <key>', 'cat <value>', 'ed <value>', 'q' to quit (then y to save)."
   chntpw -e "$hive"
 else

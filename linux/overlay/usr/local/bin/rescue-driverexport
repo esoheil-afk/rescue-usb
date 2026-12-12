@@ -4,7 +4,7 @@
 source /usr/local/lib/rescue/common.sh
 need_root "$@"
 mp="$(pick_windows ro)" || exit 1
-dest="$(dirname "$(new_report x)")/drivers"
+dest="$(dirname "$(new_report x "$mp")")/drivers"
 mkdir -p "$dest"
 say "Copying driver packages to $dest ..."
 python3 /usr/local/lib/rescue/driverexport.py "$mp" "$dest" | tee "$dest/drivers.txt"

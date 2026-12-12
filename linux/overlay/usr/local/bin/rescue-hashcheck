@@ -2,23 +2,37 @@
 # Look up startup files online by SHA256 (the hash leaves the machine; the file never does).
 #   CIRCL hashlookup (no key): is the file a known, published file (NSRL and vendor sets)?
 #   VirusTotal (free API key, optional): how many engines detect it?
-# Uses the newest autoruns CSV in the report folder (run rescue-winautoruns first).
+# Uses an autoruns CSV from the reports (run rescue-winautoruns first): you pick which one, newest
+# first, the one from this session preselected. rescue-hashcheck <file.csv> skips the question.
 source /usr/local/lib/rescue/common.sh
 need_root "$@"
 online || die "No network. Connect first (menu 1)."
 
-csv="$(ls -t "$(report_dir)"/*/autoruns-*.csv 2>/dev/null | head -1)"
-[ -n "$csv" ] || die "No startup report found. Run rescue-winautoruns first."
+csv="${1:-}"
+if [ -z "$csv" ]; then
+  top="$(report_dir)"
+  mapfile -t all < <(find "$top" -maxdepth 2 -name 'autoruns-*.csv' -printf '%T@\t%p\n' 2>/dev/null | sort -rn | cut -f2-)
+  [ ${#all[@]} -gt 0 ] || die "No startup report found. Run rescue-winautoruns first."
+  if [ ${#all[@]} -eq 1 ]; then csv="${all[0]}"
+  else
+    args=(); for f in "${all[@]}"; do args+=("$f" "$(date -r "$f" '+%F %H:%M')"); done
+    cur="$(cat /run/rescue-session 2>/dev/null)"   # this session's report folder, if any
+    def="${all[0]}"; for f in "${all[@]}"; do [ "$(dirname "$f")" = "$cur" ] && { def="$f"; break; }; done
+    csv="$(whiptail --title "Startup reports" --default-item "$def" --menu "Which PC's startup report to check? (folder names are PC name and date)" 20 78 10 "${args[@]}" 3>&1 1>&2 2>&3)" || exit 0
+  fi
+fi
+[ -f "$csv" ] || die "No such file: $csv"
 key="${VT_API_KEY:-}"
 if [ -z "$key" ]; then
   key="$(whiptail --title VirusTotal --passwordbox "Optional: paste a VirusTotal API key (free account).\nLeave empty to use only CIRCL hashlookup." 10 70 3>&1 1>&2 2>&3)" || key=""
 fi
 out="${csv%.csv}-hashcheck.txt"
 say "Checking hashes from $csv"
-python3 - "$csv" "$key" <<'EOF' | tee "$out"
-import csv, json, sys, time, urllib.request
+# The key goes through the environment, not the command line (which every user can read in ps).
+VT_API_KEY="$key" python3 - "$csv" <<'EOF' | tee "$out"
+import csv, json, os, sys, time, urllib.request
 rows = [r for r in csv.DictReader(open(sys.argv[1])) if r.get("sha256")]
-key = sys.argv[2]
+key = os.environ.get("VT_API_KEY", "")
 seen = {}
 for r in rows:
     h = r["sha256"]

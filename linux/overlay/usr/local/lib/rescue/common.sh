@@ -16,43 +16,115 @@ pause() { read -rp "Press Enter to continue..." _; }
 online() { curl -fsS --max-time 8 -o /dev/null https://www.google.com/generate_204 2>/dev/null \
            || curl -fsS --max-time 8 -o /dev/null http://archive.ubuntu.com/ 2>/dev/null; }
 
-# --- Where to save reports ----------------------------------------------------------------
+# --- The rescue stick and where to save reports ---------------------------------------------
 # The rescue stick is marked by RESCUE-USB.tag in its root (same marker as the Windows kit).
-# Writing to the Ventoy partition we booted from is not always possible, so fall back to
-# /var/tmp and tell the user.
-report_dir() {
-  local d dev mp
+# Looking for it can mean mounting partitions, so the answer is cached in /run for this boot
+# (a "not found" answer for one minute only, in case the stick is plugged in later).
+_find_stick() {
+  local mp dev
   for mp in /media/*/* /mnt/stick /run/media/*/*; do
-    [ -f "$mp/RESCUE-USB.tag" ] && { d="$mp/Rescue-Reports"; break; }
+    [ -f "$mp/RESCUE-USB.tag" ] && { echo "$mp"; return; }
   done
-  if [ -z "${d:-}" ]; then
-    # Raw partitions and device-mapper devices (Ventoy 1.1 exposes its data partition as /dev/mapper/...),
-    # from udev (lsblk) and from the disks themselves (blkid), since udev may not have caught up yet.
-    for dev in $( { lsblk -rpno NAME,FSTYPE | awk '$2=="exfat"||$2=="vfat"||$2=="ntfs"{print $1}';
-                    blkid -o device -t TYPE=exfat; blkid -o device -t TYPE=ntfs; } 2>/dev/null | awk '!seen[$0]++'); do
-      [ "$(blkid -o value -s LABEL "$dev" 2>/dev/null)" = VTOYEFI ] && continue
-      mkdir -p /mnt/stick
-      mountpoint -q /mnt/stick && umount /mnt/stick 2>/dev/null
-      # Read-only first: this loop also passes over the PC's own NTFS partitions, which must not be written.
-      if mount -o ro "$dev" /mnt/stick 2>/dev/null; then
-        if [ -f /mnt/stick/RESCUE-USB.tag ]; then
-          mount -o remount,rw /mnt/stick 2>/dev/null; d=/mnt/stick/Rescue-Reports; break
-        fi
-        umount /mnt/stick
+  # Raw partitions and device-mapper devices (Ventoy 1.1 exposes its data partition as /dev/mapper/...),
+  # from udev (lsblk) and from the disks themselves (blkid), since udev may not have caught up yet.
+  for dev in $( { lsblk -rpno NAME,FSTYPE | awk '$2=="exfat"||$2=="vfat"||$2=="ntfs"{print $1}';
+                  blkid -o device -t TYPE=exfat; blkid -o device -t TYPE=ntfs; } 2>/dev/null | awk '!seen[$0]++'); do
+    [ "$(blkid -o value -s LABEL "$dev" 2>/dev/null)" = VTOYEFI ] && continue
+    mkdir -p /mnt/stick
+    mountpoint -q /mnt/stick && umount /mnt/stick 2>/dev/null
+    # Read-only first: this loop also passes over the PC's own NTFS partitions, which must not be written.
+    if mount -o ro "$dev" /mnt/stick 2>/dev/null; then
+      if [ -f /mnt/stick/RESCUE-USB.tag ]; then
+        mount -o remount,rw /mnt/stick 2>/dev/null; echo /mnt/stick; return
       fi
-    done
+      umount /mnt/stick
+    fi
+  done
+}
+
+# stick_dir: the rescue stick's root folder, or nothing if it is not found.
+stick_dir() {
+  local c=/run/rescue-stick d
+  if [ -f "$c" ]; then
+    d="$(cat "$c")"
+    if [ -n "$d" ] && [ -f "$d/RESCUE-USB.tag" ]; then echo "$d"; return; fi
+    if [ -z "$d" ] && [ $(( $(date +%s) - $(stat -c %Y "$c") )) -lt 60 ]; then return; fi
   fi
-  if [ -n "${d:-}" ] && mkdir -p "$d" 2>/dev/null && touch "$d/.w" 2>/dev/null; then
-    rm -f "$d/.w"; echo "$d"; return
+  d="$(_find_stick)"
+  echo "$d" >"$c" 2>/dev/null
+  [ -n "$d" ] && echo "$d"
+}
+
+# report_dir: Rescue-Reports on the stick if it can be written, else /var/tmp/rescue-reports
+# (lost at shutdown; the self-test says so).
+report_dir() {
+  local s d
+  s="$(stick_dir)"
+  if [ -n "$s" ]; then
+    d="$s/Rescue-Reports"
+    if mkdir -p "$d" 2>/dev/null && touch "$d/.w" 2>/dev/null; then rm -f "$d/.w"; echo "$d"; return; fi
   fi
   mkdir -p /var/tmp/rescue-reports
   echo /var/tmp/rescue-reports
 }
 
-new_report() {   # new_report <name> -> prints a file path for this run
-  local dir; dir="$(report_dir)/$(date +%Y-%m-%d_%H%M)-$(hostname -s)"
-  mkdir -p "$dir"; echo "$dir/$1"
+# computer_name <root>: the name of the Windows or Linux installed under <root>, or nothing.
+computer_name() {
+  local r="$1" sys cur n=""
+  if [ -d "$r/Windows" ] || [ -d "$r/WINDOWS" ]; then
+    sys="$(ipath "$r" 'Windows\System32\config\SYSTEM')" || return 0
+    cur="$(hivexget "$sys" Select Current 2>/dev/null)"; cur="${cur:-1}"
+    n="$(hivexget "$sys" "$(printf 'ControlSet%03d' "$cur")\\Control\\ComputerName\\ComputerName" ComputerName 2>/dev/null)"
+  elif [ -f "$r/etc/hostname" ]; then
+    n="$(head -1 "$r/etc/hostname")"
+  fi
+  printf '%s' "$n" | tr -c 'A-Za-z0-9._-' '_' | cut -c1-40
 }
+
+# The PC's model from the firmware, used when no installed system has been opened yet.
+_pc_model() {
+  local v p
+  v="$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)"; p="$(cat /sys/class/dmi/id/product_name 2>/dev/null)"
+  printf '%s %s' "${v%% *}" "$p" | tr -cs 'A-Za-z0-9._-' '-' | sed 's/^-*//; s/-*$//' | cut -c1-40
+}
+
+# new_report <file> [root] -> prints a path for a report file.
+# All reports of one session (one boot) go into one folder, named after the date, the time and the
+# PC: its Windows/Linux computer name when a tool passes the installed system's root, else its model.
+new_report() {
+  local name="$1" root="${2:-}" sess=/run/rescue-session named=/run/rescue-session-named dir pc base b
+  pc=""; [ -n "$root" ] && pc="$(computer_name "$root")"
+  base="$(report_dir)"; dir="$(cat "$sess" 2>/dev/null)"
+  if [ -z "$dir" ] || [ "${dir%/*}" != "$base" ]; then
+    rm -f "$named"
+    dir="$base/$(date +%Y-%m-%d_%H%M)-${pc:-$(_pc_model)}"; dir="${dir%-}"
+    [ -n "$pc" ] && : >"$named"
+  elif [ -n "$pc" ] && [ ! -f "$named" ]; then
+    # The real computer name is known for the first time: rename the session folder once.
+    b="$(basename "$dir")"
+    if mv "$dir" "$base/${b:0:15}-$pc" 2>/dev/null; then dir="$base/${b:0:15}-$pc"; fi
+    : >"$named"
+  fi
+  mkdir -p "$dir"; echo "$dir" >"$sess" 2>/dev/null
+  echo "$dir/$name"
+}
+
+# --- Which physical disk is a device on ---------------------------------------------------------
+# base_disks <device>: the whole disk(s) under a partition, LUKS, LVM or RAID device.
+base_disks() { lsblk -snpo NAME,TYPE "$1" 2>/dev/null | awk '$2=="disk"{print $1}' | sort -u; }
+# same_disk <dev1> <dev2>: true if both sit on (at least one) common physical disk.
+same_disk() { [ -n "$(comm -12 <(base_disks "$1") <(base_disks "$2"))" ]; }
+# stick_disks: the disk(s) the rescue stick and the running live system are on.
+stick_disks() {
+  local d s
+  s="$(stick_dir)"
+  { for d in Ventoy VTOYEFI RESCUE_LINUX; do blkid -o device -t LABEL="$d"; done
+    findmnt -rno SOURCE /cdrom; findmnt -rno SOURCE /run/live/medium; findmnt -rno SOURCE /isodevice
+    [ -n "$s" ] && findmnt -rno SOURCE --target "$s"
+  } 2>/dev/null | while read -r d; do [ -b "$d" ] && base_disks "$d"; done | sort -u
+}
+# on_stick <device>: true if the device is on the rescue stick's disk.
+on_stick() { [ -n "$(comm -12 <(base_disks "$1") <(stick_disks))" ]; }
 
 # --- Desktop programs ----------------------------------------------------------------------
 # Start a graphical program detached from this terminal, with its output in /tmp/rescue-gui-*.log.
@@ -152,22 +224,56 @@ pick_part() {
 }
 
 # mount_part <device> [ro|rw] -> prints mount point
+# "ro" really means read-only: journalled Linux file systems are mounted without replaying their
+# journal or log (ext3/ext4 noload, XFS norecovery, btrfs nologreplay), so a failing or dirty disk
+# is not written to. Tools that need a normal mount (fsck, chroot) mount the disk themselves.
+# If the partition is already mounted read-only and "rw" is asked for, it is unmounted and mounted
+# again read-write.
 mount_part() {
-  local dev="$1" mode="${2:-ro}" fs mp
+  local dev="$1" mode="${2:-ro}" fs mp opts rc
   fs="$(fstype "$dev")"
   mp="$RESCUE_MNT/$(basename "$dev")"
   mkdir -p "$mp"
-  if mountpoint -q "$mp"; then echo "$mp"; return; fi
+  if mountpoint -q "$mp"; then
+    opts="$(findmnt -rno OPTIONS "$mp" | head -1)"
+    if [ "$mode" = rw ] && [[ ",$opts," == *,ro,* ]]; then
+      umount "$mp" 2>/dev/null || { warn "$dev is mounted read-only and in use (close any window or shell open in $mp)."; return 1; }
+    else
+      echo "$mp"; return
+    fi
+  fi
   case "$fs" in
     ntfs)
       # ntfs3 refuses a volume left "dirty" by Windows Fast Startup / hibernation; ntfs-3g can mount it read-only.
-      mount -t ntfs3 -o "$mode" "$dev" "$mp" 2>/dev/null \
-        || mount -t ntfs-3g -o "$mode" "$dev" "$mp" 2>/dev/null \
-        || { [ "$mode" = rw ] && warn "Windows is hibernated or used Fast Startup; only read-only mounting is safe. Shut Windows down fully (shift+Shut down) or run 'chkdsk' from PhoenixPE." ;
-             mount -t ntfs-3g -o ro "$dev" "$mp"; } || return 1 ;;
+      if mount -t ntfs3 -o "$mode" "$dev" "$mp" 2>/dev/null || mount -t ntfs-3g -o "$mode" "$dev" "$mp" 2>/dev/null; then
+        :
+      elif [ "$mode" = rw ]; then
+        # Say why only when that really is the reason (ntfs-3g.probe: 14 hibernated, 15 unclean/Fast Startup).
+        ntfs-3g.probe --readwrite "$dev" >/dev/null 2>&1; rc=$?
+        case $rc in
+          14|15) warn "$dev: Windows is hibernated or was shut down with Fast Startup, so it can only be opened read-only. In Windows, hold Shift while clicking Shut down (or run the 'Turn off Fast Startup' online script), then try again." ;;
+          *) warn "$dev could not be mounted read-write (ntfs-3g.probe code $rc). It may be damaged: run 'chkdsk /f' from Windows or Windows PE." ;;
+        esac
+        return 1
+      else
+        mount -t ntfs-3g -o ro "$dev" "$mp" || return 1
+      fi ;;
     BitLocker) die "$dev is BitLocker-encrypted. Unlock it first: rescue-bitlocker" ;;
     crypto_LUKS) die "$dev is LUKS-encrypted. Unlock it first: cryptsetup open $dev cryptroot" ;;
-    *) mount -o "$mode" "$dev" "$mp" || return 1 ;;
+    *)
+      opts="$mode"
+      if [ "$mode" = ro ]; then
+        case "$fs" in
+          ext3|ext4) opts="ro,noload" ;;
+          xfs) opts="ro,norecovery" ;;
+          btrfs) opts="ro,rescue=nologreplay" ;;
+        esac
+      fi
+      if ! mount -o "$opts" "$dev" "$mp" 2>/dev/null; then
+        # Older kernels spell the btrfs option "nologreplay".
+        [ "$fs" = btrfs ] && [ "$mode" = ro ] && mount -o ro,nologreplay "$dev" "$mp" 2>/dev/null || \
+          { mount -o "$opts" "$dev" "$mp" || return 1; }
+      fi ;;
   esac
   echo "$mp"
 }
@@ -188,6 +294,7 @@ pick_windows() {
 # Case-insensitive path inside a Windows volume (NTFS via ntfs3 is case sensitive on Linux).
 ipath() {  # ipath <root> <Windows\Style\Path> -> prints real path or nothing
   local cur="$1" part next
+  # shellcheck disable=SC2141  # a literal backslash is the separator in Windows paths
   IFS='\' read -ra parts <<<"$2"
   for part in "${parts[@]}"; do
     [ -z "$part" ] && continue

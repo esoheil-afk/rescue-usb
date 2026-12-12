@@ -6,7 +6,7 @@ need_root "$@"
 dev="$(pick_part "Linux root partition to check" 'ext|xfs|btrfs|f2fs')" || exit 1
 r="$(mount_part "$dev" ro)" || die "Could not mount $dev"
 is_linux_root "$r" || die "$dev does not look like a Linux root file system."
-rep="$(new_report linuxcheck-$(basename "$dev").txt)"
+rep="$(new_report "linuxcheck-$(basename "$dev").txt" "$r")"
 {
   echo "$RESCUE_TITLE - Linux check of $dev ($(. "$r/etc/os-release"; echo "$PRETTY_NAME")) at $(date)"
   echo; echo "### chkrootkit (offline mode)"

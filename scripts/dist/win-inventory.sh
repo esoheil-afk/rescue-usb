@@ -11,18 +11,19 @@ pick_windows() {
   mp="$RESCUE_MNT/$(basename "$dev")"
   mountpoint -q "$mp" && umount "$mp" 2>/dev/null   # may be mounted read-only by another tool
   mp="$(mount_part "$dev" "$mode")" || die "Could not mount $dev."
-  is_windows_root "$mp" || { umount "$mp"; die "$dev does not contain Windows (no Windows\System32\config)."; }
+  is_windows_root "$mp" || { umount "$mp"; die "$dev does not contain Windows (no Windows\\System32\\config)."; }
   if [ "$mode" = rw ] && ! touch "$mp/.rescue-write-test" 2>/dev/null; then
     umount "$mp"
     die "Windows is hibernated or used Fast Startup, so its disk is read-only. Run the script 'win-fast-startup-off' first, or shut Windows down with Shift + Shut down."
   fi
   rm -f "$mp/.rescue-write-test"
-  WIN="$mp"; WINDEV="$dev"
+  # shellcheck disable=SC2034  # not every script uses both
+  WIN="$mp" WINDEV="$dev"
 }
 
 confirm() { whiptail --title "$RESCUE_TITLE" --yesno "$1" 14 72; }
 pick_windows ro
-out="$(new_report windows-inventory.txt)"
+out="$(new_report windows-inventory.txt "$WIN")"
 sw="$(ipath "$WIN" 'Windows\System32\config\SOFTWARE')"
 sy="$(ipath "$WIN" 'Windows\System32\config\SYSTEM')"
 sam="$(ipath "$WIN" 'Windows\System32\config\SAM')"

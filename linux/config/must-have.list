@@ -1,0 +1,15 @@
+# Packages the build may NOT do without: the boot, the desktop session and the tools the Rescue
+# Toolkit menus run. packages.list skips names missing from the archive and keeps going; if a name
+# here is not installed after the packages stage, the build stops with an error instead.
+# Every name here must also be in packages.list.
+
+# Boot and session
+linux-generic casper shim-signed grub-efi-amd64-signed grub-pc-bin grub-efi-amd64-bin
+xfce4 lightdm network-manager dbus-user-session whiptail
+# Windows repair and malware
+clamav clamav-freshclam yara chntpw libhivex-bin libwin-hivex-perl python3-hivex ntfs-3g
+dislocker cryptsetup efibootmgr minisign 7zip
+# Disks, recovery, backup
+gparted gddrescue testdisk rsync nwipe smartmontools lvm2 mdadm parted
+# Hardware tests and network
+stress-ng lm-sensors memtester inxi curl python3

@@ -3,7 +3,8 @@
 source /usr/local/lib/rescue/common.sh
 need_root "$@"
 
-run() { clear; "$@"; echo; pause; }
+# Ctrl+C stops the tool, not this menu.
+run() { clear; trap : INT; "$@"; trap - INT; echo; pause; }
 # Clear the screen before each menu: whiptail draws over whatever is on screen, and a smaller
 # menu on top of a bigger one leaves the old borders showing.
 wt() { clear >/dev/tty 2>/dev/null; whiptail "$@"; }
@@ -49,6 +50,7 @@ menu_malware() {
       update   "Update ClamAV signatures and YARA rules (needs network)" \
       quick    "Quick scan: startup items, user profiles, temp folders" \
       full     "Full scan of a partition (ClamAV + YARA)" \
+      restore  "Restore files from quarantine" \
       autoruns "Windows startup items report (offline Autoruns)" \
       linux    "Linux rootkit and persistence check" \
       hashes   "Look up startup files online by hash (VirusTotal / CIRCL)" \
@@ -58,6 +60,7 @@ menu_malware() {
       update) run rescue-scan --update ;;
       quick) run rescue-scan --quick ;;
       full) run rescue-scan --full ;;
+      restore) run rescue-scan --restore ;;
       autoruns) run rescue-winautoruns ;;
       linux) run rescue-linuxcheck ;;
       hashes) run rescue-hashcheck ;;
@@ -134,7 +137,9 @@ menu_disk() {
       rescue) run rescue-ddrescue ;;
       testdisk) run testdisk /log ;;
       photorec) run photorec /log ;;
-      wipe) run nwipe ;;
+      wipe) # Never offer the rescue stick itself.
+            ex="$(stick_disks | paste -sd, -)"
+            run nwipe ${ex:+--exclude="$ex"} ;;
       usage) d=$(pick_part "Partition to analyse") && mp=$(mount_part "$d" ro) && ncdu -x "$mp" ;;
     esac
   done
@@ -161,7 +166,9 @@ menu_hw() {
       burnin) run rescue-burnin ;;
       bench) run rescue-benchmark ;;
       stui) clear; s-tui ;;
-      cpu) run bash -c 'stress-ng --cpu 0 --timeout 600s --metrics-brief & watch -n2 sensors; kill %1 2>/dev/null' ;;
+      # stress-ng runs in the background, where bash makes it ignore Ctrl+C: the traps stop it
+      # when watch is left with Ctrl+C or the window closes.
+      cpu) run bash -c 'stress-ng --cpu 0 --timeout 600s --metrics-brief & p=$!; trap "kill \$p 2>/dev/null" EXIT; trap "exit 130" INT TERM HUP; echo "Ctrl+C stops the test."; sleep 2; watch -n2 sensors' ;;
       ram) run bash -c 'free -m; read -rp "MB to test (leave room for the system): " mb; memtester "${mb}M" 1' ;;
       screen) rescue-screentest screen ;;
       keys) rescue-screentest keyboard ;;

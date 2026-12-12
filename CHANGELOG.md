@@ -21,6 +21,37 @@ Tools to match Hiren's BootCD PE v2.0.0 (see [docs/HIRENS-COMPARISON.md](docs/HI
 - Network menu: network device scan (netdiscover) and internet speed test
 - New programs: PuTTY, GHex, Geany, Meld, Zenmap, GNOME Firmware, gpart, iotop, evtest
 
+Safety fixes from a code review:
+
+- Partitions opened read-only no longer block tools that need to write (they are reopened
+  read-write), and the hibernation / Fast Startup message only appears when that is the cause
+- Read-only really means read-only for Linux disks: ext3/ext4, XFS and btrfs journals are no
+  longer replayed. The partition scan closes what it opened
+- Quarantine: tick the files to move (Windows system folders start unticked); folders are kept in
+  the archive, a list records where each file came from, and *Restore files from quarantine* puts
+  them back
+- Windows boot repair uses the EFI partition on the Windows disk (asks if there are several), never
+  the rescue stick, checks free space first, and backs up the old boot files to the stick
+- Backup reports files it could not copy, warns when the target is on the same disk, skips and
+  lists OneDrive online-only files, and saves bookmarks of every Chrome and Edge profile
+- ddrescue refuses to save the image on the failing disk itself
+- Linux boot repair (BIOS) installs GRUB on the real disks under LVM, LUKS or RAID
+- Password reset stops if the registry backup fails, and warns that the backup holds password hashes
+- Online scripts: the script list is signed (minisign) and checked against a key in the ISO;
+  sources you add without a key need an extra confirmation; scripts can require a minimum version.
+  The *stuck updates* script also clears the COMPONENTS registry entries for pending.xml, and the
+  *Fast Startup* script edits the control set Windows actually uses
+- Downloaded tools: stern, kubectx, RustDesk and netboot.xyz are now checksum-checked;
+  STATUS.txt records how each tool was checked
+- PhoenixPE: the Safety Scanner launcher checks Microsoft's signature on msert.exe (when the PE
+  has PowerShell); the docs say plainly what it can and cannot scan from PE
+- One report folder per session, named after the repaired PC; the startup hash check lets you
+  pick which PC's report to check
+- CPU stress test stops when you press Ctrl+C; nwipe never lists the rescue stick
+- BitLocker recovery key and VirusTotal key no longer appear on the command line
+- Build: stops if a must-have package is missing; releases are published only after a boot
+  smoke test passes. Prepare-RescueStick.ps1 warns about older Rescue Linux ISOs on the stick
+
 Waiting for the first real-hardware test before 1.0.0.
 
 ## Before 1.0.0 (December 2026)

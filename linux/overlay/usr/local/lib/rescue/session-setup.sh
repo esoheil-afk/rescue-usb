@@ -12,7 +12,7 @@ for app in rescue-toolkit rescue-selftest rescue-malware rescue-autoruns rescue-
 done
 # Mark them trusted so XFCE does not show "Untrusted application launcher". The mark is stored by the
 # gvfs metadata service, which may not be up yet this early in the login: retry until it sticks.
-for try in 1 2 3 4 5 6 7 8 9 10; do
+for _ in 1 2 3 4 5 6 7 8 9 10; do
   left=0
   for f in "$desk"/*.desktop; do
     sum="$(sha256sum "$f" | cut -d' ' -f1)"

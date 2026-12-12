@@ -48,7 +48,21 @@ cp -L /etc/resolv.conf "$T/etc/resolv.conf.rescue" 2>/dev/null && mount --bind "
 say "Mounted $(. "$T/etc/os-release"; echo "$PRETTY_NAME") at $T"
 
 if [ "${1:-}" = --repair-boot ]; then
-  chroot "$T" /bin/bash -c '
+  bios_disks=""
+  if [ ! -d /sys/firmware/efi ]; then
+    # BIOS boot: GRUB goes into the boot sector of a whole disk. Follow /boot (or /) down through
+    # LVM, LUKS and RAID to the real disks; a partition or /dev/mapper name would fail.
+    bdev="$(findmnt -no SOURCE "$T/boot" 2>/dev/null || true)"; [ -n "$bdev" ] || bdev="$root"
+    mapfile -t cand < <(base_disks "$bdev" | while read -r d; do on_stick "$d" || echo "$d"; done)
+    if [ ${#cand[@]} -eq 1 ]; then
+      bios_disks="${cand[0]}"
+    elif [ ${#cand[@]} -gt 1 ]; then
+      args=(); for d in "${cand[@]}"; do args+=("$d" "$(lsblk -dno SIZE,MODEL "$d" | xargs)" ON); done
+      bios_disks="$(whiptail --separate-output --checklist "/boot is spread over several disks (RAID or LVM). GRUB will be written to the start of each ticked disk. For mirrored RAID keep all ticked, so either disk can boot:" 16 78 6 "${args[@]}" 3>&1 1>&2 2>&3 | xargs)" || bios_disks=""
+    fi
+    [ -n "$bios_disks" ] || warn "No disk chosen for GRUB; only the initramfs and GRUB menu will be rebuilt."
+  fi
+  BIOS_DISKS="$bios_disks" chroot "$T" /bin/bash -c '
     set -x
     if command -v update-initramfs >/dev/null; then update-initramfs -u -k all; fi
     if command -v dracut >/dev/null; then dracut --regenerate-all --force; fi
@@ -56,8 +70,10 @@ if [ "${1:-}" = --repair-boot ]; then
       if command -v grub-install >/dev/null; then grub-install --target=x86_64-efi --efi-directory=/boot/efi --recheck || grub-install --target=x86_64-efi --efi-directory=/efi --recheck; fi
       if command -v grub2-install >/dev/null; then echo "Fedora/RHEL on UEFI: reinstall grub2-efi and shim with dnf reinstall."; fi
     else
-      disk=$(lsblk -no PKNAME "$(findmnt -no SOURCE /)" | head -1)
-      command -v grub-install >/dev/null && grub-install --target=i386-pc "/dev/$disk"
+      for disk in $BIOS_DISKS; do
+        if command -v grub-install >/dev/null; then grub-install --target=i386-pc "$disk"
+        elif command -v grub2-install >/dev/null; then grub2-install --target=i386-pc "$disk"; fi
+      done
     fi
     if command -v update-grub >/dev/null; then update-grub
     elif command -v grub2-mkconfig >/dev/null; then grub2-mkconfig -o /boot/grub2/grub.cfg

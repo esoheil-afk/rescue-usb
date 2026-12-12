@@ -20,7 +20,11 @@ of a Windows PE image, it runs a full, current Linux.
   (Intel, Realtek, MediaTek, Qualcomm Atheros, Broadcom wired, USB adapters, phone tethering).
 - **Fixes Linux too:** GRUB repair, chroot, LUKS, LVM and RAID, not only Windows.
 - **Open and checkable.** Every tool is open source, the whole build is the script in this
-  repository, and downloaded tools and scripts are checked against known SHA256 hashes.
+  repository. Online repair scripts come from a signed index and must match its SHA256 hashes;
+  tools downloaded at build time are checked against the checksums their projects publish (or
+  GitHub's own checksum where a project publishes none). The YARA rules have no published checksum
+  and are only fetched over HTTPS; `/opt/rescue-extras/STATUS.txt` on the stick says which check
+  each tool got.
 
 ## Why this one
 
@@ -40,8 +44,8 @@ stick without knowing Linux.** As far as we know, no other free rescue stick put
 3. **It tells you what works on *this* PC.** One self-test checks boot mode, drivers, network, disks,
    scanners and the stick, then saves a plain-text report with serial numbers and Wi-Fi names removed.
    Attach it to an issue and the problem can be fixed for everyone.
-4. **New fixes without a new ISO.** Repair scripts download from this repository on demand, are
-   checked against SHA256 hashes, and are shown to you before anything runs.
+4. **New fixes without a new ISO.** Repair scripts download from this repository on demand. The
+   list of scripts is signed, each script must match its SHA256 hash, and you see it before it runs.
 5. **Never years out of date.** Rebuilt automatically every month with the latest kernel, drivers,
    security fixes and malware rules, and it boots with Secure Boot on.
 6. **A report for every job.** Malware scans, disk health, burn-in tests, benchmarks and hardware
@@ -53,7 +57,7 @@ stick without knowing Linux.** As far as we know, no other free rescue stick put
 
 | Job | Tools |
 |---|---|
-| Malware scan of an offline Windows or Linux | ClamAV, YARA (Neo23x0 signature-base), offline Autoruns-style startup report, hash lookup (VirusTotal, CIRCL), rootkit checks, quarantine to a password-protected archive |
+| Malware scan of an offline Windows or Linux | ClamAV, YARA (Neo23x0 signature-base), offline Autoruns-style startup report, hash lookup (VirusTotal, CIRCL), rootkit checks, quarantine to a password-protected archive (with restore) |
 | Windows recovery | BitLocker unlock with the recovery key, local password reset (chntpw), product key finder, blue screen history, driver and registry backup, offline registry editing, UEFI boot repair, copying user files off a dead PC |
 | Linux recovery | chroot into the installed system, GRUB reinstall, fsck, LUKS unlock, RAID assembly, LVM activation |
 | Disks and data | GParted (resize and extend partitions, including Windows C:), GNOME Disks, SMART/NVMe health, Clonezilla, ddrescue, TestDisk, PhotoRec, secure erase (nwipe) |
@@ -187,8 +191,10 @@ Each of them asks first, but back up anything important before repairing a disk.
 ## FAQ
 
 **Is it safe to run scripts from the internet?** The stick only lists scripts from this repository
-(or sources you add yourself). It refuses any script whose SHA256 differs from the index, shows you
-the script, and asks before running it.
+(or sources you add yourself). It refuses the list if its signature does not match the key built
+into the ISO, refuses any script whose SHA256 differs from the list, shows you the script, and asks
+before running it. A source you add without a signing key is marked UNSIGNED and needs an extra
+confirmation.
 
 **Does it work on Macs?** Apple Silicon Macs can't boot it. Intel Macs may; that hasn't been tested.
 

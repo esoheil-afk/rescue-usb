@@ -53,11 +53,45 @@ pause
 exit /b 1
 
 :run
+rem Authenticode check: msert.exe must carry a valid signature from Microsoft Corporation.
+rem Needs PowerShell in the PE image. HashMismatch or NotSigned = refuse. Any other result
+rem usually means this PE cannot check the certificate chain: ask before running.
+set "PS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
+if not exist "%PS%" goto nosigcheck
+"%PS%" -NoProfile -NonInteractive -Command "$s = Get-AuthenticodeSignature -LiteralPath $env:EXE; $c = $s.SignerCertificate; if ($s.Status -eq 'Valid' -and $c -and $c.Subject -match 'O=Microsoft Corporation') {exit 0}; Write-Host ('Signature status: ' + $s.Status + '  signer: ' + $c.Subject); if ($s.Status -eq 'HashMismatch' -or $s.Status -eq 'NotSigned' -or $s.Status -eq 'Valid') {exit 2}; exit 3"
+if errorlevel 3 goto sigunknown
+if errorlevel 2 goto sigbad
+echo Signature OK: signed by Microsoft Corporation.
+goto runit
+
+:sigbad
+echo.
+echo REFUSED: %EXE% is not correctly signed by Microsoft. It may be damaged or tampered with.
+echo Deleting it. Connect to the internet and run this again.
+del /q "%EXE%"
+pause
+exit /b 1
+
+:sigunknown
+echo.
+echo This PE could not fully check the Microsoft signature - often because it lacks the
+echo certificate store. The file is not proven bad.
+choice /c YN /m "Run it anyway"
+if errorlevel 2 exit /b 1
+goto runit
+
+:nosigcheck
+echo Note: this PE has no PowerShell - the Microsoft signature of msert.exe is NOT checked.
+echo Add PowerShell to the PhoenixPE build to enable the check.
+
+:runit
 echo.
 echo Using %EXE%
 echo Source: %SRC%
 echo If the scanner says it has expired: connect to the internet and run this again.
-echo Choose Full scan. Results are saved to the stick under Tools\logs.
+echo Choose Full scan. It reads every file on all fixed and removable drives - including the
+echo PC's own Windows drive. Its memory and startup checks only see this PE - not the installed
+echo Windows. Results are saved to the stick under Tools\logs.
 echo.
 start "" /wait "%EXE%"
 

@@ -4,7 +4,7 @@
 # drivers and services set to start automatically. Saved to the stick's Rescue-Reports folder.
 #@LIB@
 pick_windows ro
-out="$(new_report windows-inventory.txt)"
+out="$(new_report windows-inventory.txt "$WIN")"
 sw="$(ipath "$WIN" 'Windows\System32\config\SOFTWARE')"
 sy="$(ipath "$WIN" 'Windows\System32\config\SYSTEM')"
 sam="$(ipath "$WIN" 'Windows\System32\config\SAM')"

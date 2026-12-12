@@ -100,7 +100,18 @@ if ($PhoenixIso) {
     }
 }
 foreach ($x in $ExtraIso) { if ($x) { Copy-Iso $x (Split-Path $x -Leaf) } }
-if ($LinuxIso) { Copy-Iso $LinuxIso (Split-Path $LinuxIso -Leaf) }   # rescue-linux-YYYY.MM.DD-amd64.iso keeps its dated name
+if ($LinuxIso) {
+    $name = Split-Path $LinuxIso -Leaf   # rescue-linux-<version>-amd64.iso keeps its versioned name
+    Copy-Iso $LinuxIso $name
+    # Older Rescue Linux ISOs stay on the stick and show up in the Ventoy menu next to the new one.
+    # Newest first by date: version names like 1.1.0 and 2026.12.12 do not sort by name.
+    $old = Get-ChildItem -Path $root -Filter 'rescue-linux-*.iso' | Where-Object { $_.Name -ne $name } |
+        Sort-Object LastWriteTime -Descending
+    if ($old) {
+        Write-Warning ("{0} older Rescue Linux ISO(s) are still on the stick. Ventoy lists them next to {1}, so it is easy to boot an old one. Once {1} works on real hardware, delete these (and their .sha256 files):" -f @($old).Count, $name)
+        $old | ForEach-Object { Write-Warning "  $($_.Name)" }
+    }
+}
 
 # --- Manifest ----------------------------------------------------------------------------------------
 $manifest = Join-Path $tools 'stick-manifest.txt'
