@@ -104,7 +104,7 @@ ext4 image; quarantine + restore with paths and odd file names (7z); session rep
 after the PC; rsync exclusion of odd names and the error code; hivexregedit `--prefix` merge really
 writes (on a built SYSTEM hive) and deleting COMPONENTS root values; minisign sign/verify/tamper
 and the version comparison; Ctrl+C now stops the stress test; Prepare-RescueStick old-ISO warning
-logic (pwsh on Linux); smoke-test.sh static checks on a December ISO.
+logic (pwsh on Linux); smoke-test.sh on a December ISO (all checks, desktop target in 140 s under TCG).
 Verified by the owner on a real laptop (Dec 2026): boots, Wi-Fi driver works, menu runs.
 
 Not yet verified anywhere: XFS/btrfs read-only options and whether ntfs3 replays its log on a
