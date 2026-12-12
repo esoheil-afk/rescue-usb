@@ -54,10 +54,10 @@ stick without knowing Linux.** As far as we know, no other free rescue stick put
 | Job | Tools |
 |---|---|
 | Malware scan of an offline Windows or Linux | ClamAV, YARA (Neo23x0 signature-base), offline Autoruns-style startup report, hash lookup (VirusTotal, CIRCL), rootkit checks, quarantine to a password-protected archive |
-| Windows recovery | BitLocker unlock with the recovery key, local password reset (chntpw), offline registry editing, UEFI boot repair, copying user files off a dead PC |
+| Windows recovery | BitLocker unlock with the recovery key, local password reset (chntpw), product key finder, blue screen history, driver and registry backup, offline registry editing, UEFI boot repair, copying user files off a dead PC |
 | Linux recovery | chroot into the installed system, GRUB reinstall, fsck, LUKS unlock, RAID assembly, LVM activation |
 | Disks and data | GParted (resize and extend partitions, including Windows C:), GNOME Disks, SMART/NVMe health, Clonezilla, ddrescue, TestDisk, PhotoRec, secure erase (nwipe) |
-| Hardware | Burn-in test (CPU + RAM + GPU, PASS/FAIL report), benchmarks (CPU, RAM, disk, OpenGL/Vulkan), sensors, system report, Memtest86+ at boot |
+| Hardware | Burn-in test (CPU + RAM + GPU, PASS/FAIL report), benchmarks (CPU, RAM, disk, OpenGL/Vulkan), disk surface scan, monitor and keyboard tests, sensors, system report, Memtest86+ at boot |
 | Network and remote help | Wi-Fi, wired and mobile setup; SSH and VNC for remote help; RustDesk, Remmina, nmap, mtr, iperf3, Wireshark |
 | Cloud and Kubernetes | kubectl, k9s, helm, kubectx/kubens, stern, ansible, rclone |
 | Online scripts | Repair scripts downloaded from this repository on demand, SHA256-checked and shown to you before they run ([list](scripts/README.md)) |
@@ -84,6 +84,10 @@ caps, and all of them work on NTFS. **[Full list of 100+ tools →](docs/TOOLS.m
 | Autoruns | **rescue-winautoruns** (offline, suspicious entries flagged) |
 | NTPWEdit, Lazesoft password reset | **chntpw** |
 | HWiNFO, CPU-Z, HWMonitor | **HardInfo2**, CPU-X, lm-sensors |
+| Victoria, HDDScan | **Surface scan** (read-only, slow and bad areas) |
+| Everything | **FSearch** |
+| ShowKeyPlus, BlueScreenView, Driver Backup | **Product key**, **Blue screen history**, **Driver backup** (menu 3) |
+| Notepad++, WinMerge, HxD, PuTTY | **Geany**, **Meld**, **GHex**, **PuTTY** |
 | MemTest86 | **Memtest86+** at boot, memtester |
 | TeamViewer, AnyDesk | **RustDesk**, VNC, SSH |
 | Advanced IP Scanner, WinMTR | **nmap**, **mtr** |
@@ -129,14 +133,19 @@ does not have to load a whole Windows image before the desktop appears. Pick whi
 
 | | Hiren's BootCD PE | Rescue Linux |
 |---|---|---|
-| Base | Windows 11 PE | Ubuntu 26.04 LTS |
+| Base | Windows 11 PE (v2.0.0, December 2026) | Ubuntu 26.04 LTS |
+| ISO size and memory | 3.86 GB; 4 GB RAM or more | About 2.1 GB; about 0.7 GB RAM in use at the desktop |
 | Updates | New releases from the Hiren's team ([download page](https://www.hirensbootcd.org/download/)) | Rebuilt automatically every month from the latest Ubuntu packages |
-| Startup and memory | Windows PE copies its whole system image into RAM before the desktop appears | Reads from the stick as needed; about 0.7 GB RAM in use at the desktop (measured in a VM) |
+| Startup | Windows PE copies its whole system image into RAM before the desktop appears | Reads from the stick as needed |
 | Network and Wi-Fi drivers | Windows PE driver set; missing ones must be added to the image | Built into the Linux kernel and linux-firmware, updated monthly; phone USB tethering works too |
 | Windows-only tools (SFC, DISM, chkdsk) | Yes | No: use a Windows PE image from the same stick ([`windows/`](windows/README.md)) |
 | Repairs Linux installs | Limited | Yes |
 | Kubernetes and cloud CLIs | No | Yes |
 | Build | Free download | Open source build script: rebuild or change it yourself |
+
+**Tool by tool:** every program on Hiren's BootCD PE v2.0.0 next to its Rescue USB counterpart, with
+what is the same, what is only partly covered and what needs Windows PE:
+**[Hiren's BootCD PE and Rescue USB, tool by tool →](docs/HIRENS-COMPARISON.md)**
 
 ## Similar projects
 

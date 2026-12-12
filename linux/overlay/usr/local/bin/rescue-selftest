@@ -121,7 +121,7 @@ section "Tools"
 missing=()
 for c in clamscan freshclam yara yarac chntpw dislocker cryptsetup hivexget hivexregedit reged ntfs-3g ntfsfix \
          testdisk photorec ddrescue clonezilla partclone.ntfs smartctl nvme nwipe gparted gnome-disks inxi lshw \
-         stress-ng memtester stressapptest s-tui sysbench fio glmark2 vkmark sensors falkon x11vnc nmtui rclone ansible osslsigncode 7z efibootmgr grub-install \
+         fsearch putty netdiscover speedtest-cli geany meld zenmap stress-ng memtester stressapptest s-tui sysbench fio glmark2 vkmark sensors falkon x11vnc nmtui rclone ansible osslsigncode 7z efibootmgr grub-install \
          mdadm lvm zfs ncdu kubectl k9s helm kubectx kubens stern rustdesk conky; do
   command -v "$c" >/dev/null || missing+=("$c")
 done

@@ -10,7 +10,16 @@ Between versions, GitHub rebuilds the newest version every month with updated pa
 and malware rules. Those builds are named like `1.0.0-monthly.2027.01.01`: same features, newer parts.
 The version is shown in the Rescue Toolkit title bar, the boot menu and every report.
 
-## Unreleased
+## Unreleased (planned 1.1.0)
+
+Tools to match Hiren's BootCD PE v2.0.0 (see [docs/HIRENS-COMPARISON.md](docs/HIRENS-COMPARISON.md)):
+
+- Windows menu: product key finder (firmware + installed, like ShowKeyPlus), blue screen history
+  (like BlueScreenView), driver backup (like Driver Backup), registry backup
+- Disks menu: read-only surface scan (like Victoria / HDDScan), FSearch file finder (like Everything)
+- Hardware menu: monitor test (dead pixels, bleed) and keyboard test (like AquaKeyTest)
+- Network menu: network device scan (netdiscover) and internet speed test
+- New programs: PuTTY, GHex, Geany, Meld, Zenmap, GNOME Firmware, gpart, iotop, evtest
 
 Waiting for the first real-hardware test before 1.0.0.
 

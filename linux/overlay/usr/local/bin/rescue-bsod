@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Blue screen history of an offline Windows (like BlueScreenView), from its crash dumps.
+source /usr/local/lib/rescue/common.sh
+need_root "$@"
+mp="$(pick_windows ro)" || exit 1
+rep="$(new_report bluescreens.txt)"
+python3 /usr/local/lib/rescue/bsod.py "$mp" | tee "$rep"
+echo; echo "Saved: $rep"

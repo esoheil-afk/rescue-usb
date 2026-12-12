@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Read-only disk surface scan (like Victoria / HDDScan). Never writes to the disk.
+source /usr/local/lib/rescue/common.sh
+need_root "$@"
+args=()
+while read -r name size model; do
+  args+=("$name" "$(printf '%8s  %s' "$size" "${model:0:40}")")
+done < <(lsblk -dpno NAME,SIZE,MODEL,TYPE | awk '$NF=="disk"{NF--; print}' | grep -vE 'loop|zram|sr')
+[ ${#args[@]} -gt 0 ] || die "No disks found."
+dev=$(whiptail --title "Surface scan" --menu "Disk to scan (read-only, safe):" 18 74 8 "${args[@]}" 3>&1 1>&2 2>&3) || exit 0
+pct=$(whiptail --title "Surface scan" --menu "How much of $dev?" 14 74 3 \
+  10 "% quick sample spread over the disk (minutes)" \
+  100 "% whole disk (an hour or more per TB on a hard disk)" 3>&1 1>&2 2>&3) || exit 0
+rep="$(new_report "surface-$(basename "$dev").txt")"
+clear; say "Scanning $dev ($(lsblk -dno SIZE,MODEL "$dev" | xargs)). Ctrl+C stops."
+{ echo "Surface scan of $dev $(lsblk -dno SIZE,MODEL "$dev" | xargs)   $(date '+%F %T')"
+  python3 /usr/local/lib/rescue/surfacescan.py "$dev" "$pct" "${rep%.txt}.csv"; } 2>&1 | tee "$rep"
+echo; echo "Saved: $rep (and the slow/unreadable spots in ${rep%.txt}.csv)"

@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Back up the registry of an offline Windows to the stick (like Registry Backup).
+source /usr/local/lib/rescue/common.sh
+need_root "$@"
+mp="$(pick_windows ro)" || exit 1
+dest="$(dirname "$(new_report x)")/registry-backup"
+mkdir -p "$dest"
+cfg="$(ipath "$mp" 'Windows\System32\config')"
+for h in SAM SECURITY SOFTWARE SYSTEM DEFAULT; do
+  f="$(ipath "$cfg" "$h")" && cp -a "$f" "$dest/" && echo "  $h"
+done
+for u in "$mp"/[Uu]sers/*/; do
+  n="$(ipath "$u" NTUSER.DAT)" || continue
+  mkdir -p "$dest/users/$(basename "$u")"; cp -a "$n" "$dest/users/$(basename "$u")/" && echo "  user $(basename "$u")"
+done
+( cd "$dest" && find . -type f -exec sha256sum {} + >SHA256SUMS )
+echo; echo "Saved to $dest ($(du -sh "$dest" | cut -f1)). These files contain password hashes: keep the stick safe."
+echo "To restore, copy them back into Windows\\System32\\config (and each user's folder) with rescue-chroot or Windows PE."

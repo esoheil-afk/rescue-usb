@@ -69,10 +69,17 @@ Already in the image for this job: TestDisk, PhotoRec, ntfsundelete, Sleuth Kit 
 NVIDIA proprietary-driver temperatures are not read). Optional later: Unigine Superposition as an
 on-demand download (proprietary, large, never bundled).
 
+## 2e. Remaining gaps against Hiren's BootCD PE (see docs/HIRENS-COMPARISON.md)
+
+- Orca screen reader (about 20 MB; Hiren's has NVDA and Narrator)
+- Point-and-click offline registry editor (today: chntpw text mode, hivexregedit)
+- BCD store viewer/editor for the Windows boot menu (like EasyBCD/BOOTICE)
+- VeraCrypt and Firefox as downloads on first use; optional DMDE download (licence forbids bundling)
+
 ## 3. Online scripts to write (`scripts/`, no ISO rebuild needed)
 
-- [ ] `win-product-key`: show the Windows product key from the firmware (MSDM table) and the registry
-- [ ] `win-driver-export`: copy third-party drivers from the offline DriverStore to the stick
+- [x] ~~`win-product-key`~~: built in as `rescue-winkey` (menu 3)
+- [x] ~~`win-driver-export`~~: built in as `rescue-driverexport` (menu 3)
 - [ ] `win-safe-mode`: make the next Windows boot go into Safe Mode (offline BCD edit)
 - [ ] `win-disable-startup-item`: turn off one entry from the `rescue-winautoruns` report
 - [ ] `win-hosts-reset`: restore a clean Windows `hosts` file (malware often redirects sites there)

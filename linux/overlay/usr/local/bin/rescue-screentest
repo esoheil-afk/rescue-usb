@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Monitor (dead pixels, bleed) and keyboard tests on the desktop.  rescue-screentest screen|keyboard
+source /usr/local/lib/rescue/common.sh
+gui python3 /usr/local/lib/rescue/screentest.py "${1:-screen}"

@@ -55,7 +55,7 @@ give Windows commands for PowerShell (not cmd syntax), and put steps in numbered
   a variable and test with `[[ =~ ]]`, as `build.sh` does.
 - **Shell scripts:** `bash -n` and `shellcheck -S warning` before committing.
 - ISO size: 2,084,071,424 bytes in Dec 2026 (with burn-in tools), about 60 MB under the 2 GiB
-  asset cap. Check the size before adding large packages.
+  asset cap; the 1.1 packages add about 9 MB of downloads. Check the size before adding large packages.
 - Release assets are capped at 2 GiB; the workflow splits a bigger ISO. The ClamAV database is
   left out of the image for that reason; the stick downloads it (menu 2 > Update).
 
@@ -90,7 +90,7 @@ Verified by the owner on a real laptop (Dec 2026): boots, Wi-Fi driver works, me
 Not yet verified anywhere: Falkon window on real hardware after the D-Bus fix, ClamAV update and
 scanning, `rescue-get-extras` on real internet, BitLocker unlock, chntpw password reset, registry
 hive parsing on a real Windows, `win-*` online scripts on a real Windows disk, rescue-winboot,
-rescue-chroot, rescue-burnin and rescue-benchmark (tested only in a chroot without sensors, GPU or disk access), Prepare-RescueStick.ps1, the PhoenixPE add-ons in PEBakery.
+rescue-chroot, rescue-burnin and rescue-benchmark (tested only in a chroot without sensors, GPU or disk access), the 1.1 tools rescue-winkey, rescue-bsod, rescue-driverexport, rescue-regbackup, rescue-surfacescan (tested on fake Windows trees, generated crash dumps and an image file; the screen/keyboard test rendered on Xvfb), Prepare-RescueStick.ps1, the PhoenixPE add-ons in PEBakery.
 
 ## Working with the owner
 

@@ -22,11 +22,15 @@ menu_network() {
       ssh     "Start SSH server (remote help over the network)" \
       vnc     "Share this screen over VNC (x11vnc)" \
       rustdesk "RustDesk remote help (downloads on first use)" \
+      scan    "Devices on this network (netdiscover)" \
+      speed   "Internet speed test (speedtest-cli)" \
       3>&1 1>&2 2>&3); do
     case $c in
       wifi) nmtui; rm -f /run/rescue-netstatus ;;
       status) run bash -c 'nmcli device status; echo; ip -br addr; echo; for i in /sys/class/net/*; do n=${i##*/}; [ "$n" = lo ] && continue; printf "%-12s driver: %s\n" "$n" "$(basename "$(readlink -f $i/device/driver 2>/dev/null)" 2>/dev/null)"; done' ;;
       drivers) run rescue-netdrivers ;;
+      scan) run bash -c 'net=$(ip -4 route | awk "/^default/{print \$3; exit}"); [ -n "$net" ] || { echo "Not connected."; exit; }; echo "Scanning ${net%.*}.0/24 for 20 seconds..."; timeout 20 netdiscover -P -r "${net%.*}.0/24"' ;;
+      speed) run speedtest-cli --secure ;;
       ssh) run bash -c 'echo "Set a password for user rescue:"; passwd rescue && systemctl start ssh && ip -br addr && echo "Connect with: ssh rescue@<address above>"' ;;
       vnc) run sudo -u rescue bash -c 'echo "Set a VNC password:"; x11vnc -storepasswd ~/.vnc_pass && (DISPLAY=:0 x11vnc -display :0 -rfbauth ~/.vnc_pass -forever -shared -bg) && ip -br addr' ;;
       rustdesk)
@@ -63,14 +67,22 @@ menu_malware() {
 }
 
 menu_windows() {
-  while c=$(wt --title "Windows recovery" --menu "Tools for an installed Windows" 20 78 10 \
+  while c=$(wt --title "Windows recovery" --menu "Tools for an installed Windows" 20 78 12 \
       bitlocker "Unlock a BitLocker drive with the recovery key" \
       password  "Reset or unlock a local Windows account (chntpw)" \
       registry  "Browse/edit the offline registry (chntpw)" \
       boot      "Check and restore Windows UEFI boot files" \
       backup    "Copy user files (Desktop, Documents...) to a drive" \
+      key       "Show the Windows product key (firmware + installed)" \
+      bsod      "Blue screen history: stop codes and likely causes" \
+      drivers   "Back up installed drivers before a reinstall" \
+      regbak    "Back up the registry to the stick" \
       3>&1 1>&2 2>&3); do
     case $c in
+      key) run rescue-winkey ;;
+      bsod) run rescue-bsod ;;
+      drivers) run rescue-driverexport ;;
+      regbak) run rescue-regbackup ;;
       bitlocker) run rescue-bitlocker ;;
       password) run rescue-winpass ;;
       registry) run rescue-winpass --registry ;;
@@ -101,6 +113,7 @@ menu_linux() {
 menu_disk() {
   while c=$(wt --title "Disks, backup, recovery" --menu "" 20 78 12 \
       health   "Disk health (SMART / NVMe) for all disks" \
+      surface  "Surface scan: find bad or slow areas (read-only)" \
       gparted  "GParted partition editor" \
       disks    "GNOME Disks (benchmark, images, SMART)" \
       clone    "Clonezilla: image or clone a whole disk" \
@@ -109,9 +122,12 @@ menu_disk() {
       photorec "PhotoRec: recover deleted files" \
       wipe     "nwipe: securely erase a disk (DESTROYS DATA)" \
       usage    "Disk usage (ncdu)" \
+      find     "Find files by name, instantly (FSearch)" \
       3>&1 1>&2 2>&3); do
     case $c in
       health) run rescue-diskhealth ;;
+      surface) run rescue-surfacescan ;;
+      find) gui fsearch ;;
       gparted) gui_root gparted ;;
       disks) gui gnome-disks ;;
       clone) run clonezilla ;;
@@ -135,6 +151,8 @@ menu_hw() {
       cpu     "CPU stress test (10 minutes, watch temperatures)" \
       ram     "RAM test (memtester); full test: Memtest86+ at boot" \
       gui     "HardInfo2 / CPU-X" \
+      screen  "Monitor test: dead pixels, backlight bleed" \
+      keys    "Keyboard test: check every key" \
       3>&1 1>&2 2>&3); do
     case $c in
       summary) run inxi -Fxxz ;;
@@ -145,6 +163,8 @@ menu_hw() {
       stui) clear; s-tui ;;
       cpu) run bash -c 'stress-ng --cpu 0 --timeout 600s --metrics-brief & watch -n2 sensors; kill %1 2>/dev/null' ;;
       ram) run bash -c 'free -m; read -rp "MB to test (leave room for the system): " mb; memtester "${mb}M" 1' ;;
+      screen) rescue-screentest screen ;;
+      keys) rescue-screentest keyboard ;;
       gui) if command -v hardinfo2 >/dev/null; then gui hardinfo2; else gui cpu-x; fi ;;
     esac
   done

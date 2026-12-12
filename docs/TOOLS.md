@@ -4,6 +4,8 @@ Every tool in the Rescue Linux image, grouped by job. The last column names the 
 Hiren's BootCD PE tool you may already know for the same job. All of these are free and open
 source, and all of them work on Windows disks (NTFS, FAT, exFAT, BitLocker) as well as Linux ones.
 
+Comparing with Hiren's BootCD PE? See **[every Hiren's program next to its counterpart here](HIRENS-COMPARISON.md)**.
+
 Tools marked ★ are in the **Rescue Toolkit** menu or on the desktop, so you never need to type a
 command. The rest are one command away in the terminal.
 
@@ -45,6 +47,10 @@ pick a drive, see deleted files with their recovery chances, tick and restore.
 | ★ **rescue-winboot** | Checks and restores Windows UEFI boot files and firmware boot entries | bcdboot, EasyUEFI |
 | **efibootmgr**, **mokutil** | Firmware boot menu and Secure Boot keys | bcdedit /enum firmware |
 | **wimlib** (`wimtools`) | Read and apply Windows `.wim` / `.esd` images | DISM |
+| ★ **Product key** (`rescue-winkey`) | The Windows key stored in the PC's firmware and the installed Windows key | ShowKeyPlus, ProduKey |
+| ★ **Blue screen history** (`rescue-bsod`) | Stop codes from Windows crash dumps, newest first, with the usual cause | BlueScreenView |
+| ★ **Driver backup** (`rescue-driverexport`) | Copies every third-party driver package to the stick, with the `pnputil` command to restore them | Driver Backup, DriverStore Explorer, Double Driver |
+| ★ **Registry backup** (`rescue-regbackup`) | Copies all registry hives and each user's NTUSER.DAT to the stick | Registry Backup |
 | ★ **rescue-backup** | Copies Desktop, Documents, Pictures, browser profiles... off a PC that won't boot | Windows Easy Transfer, manual copy |
 | ★ Online scripts | Fix stuck updates, turn off Fast Startup, clean temp files, Windows inventory report ([list](../scripts/README.md)) | Hiren's utilities |
 
@@ -66,6 +72,8 @@ For SFC, DISM and chkdsk, boot the Windows PE image from the same stick ([window
 | ★ **GParted** | Resize, **extend**, move, create, format and copy partitions, NTFS included. Can move the Recovery partition that stops Windows extending C: ([guide](guides/extend-windows-c-drive.md)) | Disk Management, MiniTool Partition Wizard, AOMEI |
 | **parted**, **fdisk**, **gdisk** | Command-line partitioning (MBR and GPT) | diskpart |
 | ★ **GNOME Disks** | Disk overview, SMART, benchmark, disk images | Disk Management, CrystalDiskMark |
+| ★ **Surface scan** (`rescue-surfacescan`) | Reads the whole disk (or a sample) without writing, times every block, reports slow and unreadable areas | Victoria, HDDScan, HD Tune error scan |
+| **gpart** | Guesses lost partition tables (a second opinion next to TestDisk) | DiskGenius partition recovery |
 | ★ **GSmartControl**, **smartctl**, **nvme-cli** | Drive health, error logs, self-tests for HDD, SSD and NVMe | CrystalDiskInfo, HD Tune |
 | ★ **Clonezilla**, **partclone**, **fsarchiver** | Image or clone whole disks and partitions | Macrium Reflect, Acronis |
 | ★ **qdirstat**, **Baobab**, **ncdu** | What is filling the disk | WinDirStat, TreeSize |
@@ -87,6 +95,7 @@ For SFC, DISM and chkdsk, boot the Windows PE image from the same stick ([window
 | **glmark2**, **vkmark** | OpenGL and Vulkan graphics benchmarks and load | 3DMark, FurMark (lighter) |
 | **sysbench**, **fio** | CPU/memory scores; disk speed tests | Cinebench, CrystalDiskMark |
 | ★ **memtester**, **Memtest86+** (boot menu) | RAM tests | MemTest86 |
+| ★ **Monitor test**, **Keyboard test** (`rescue-screentest`) | Full-screen colours, gradient and grid for dead pixels and backlight bleed; every key lights up on a keyboard drawing | Monitor Test, AquaKeyTest |
 | **fwupd** | Firmware updates from LVFS for supported devices | Vendor update tools |
 
 ## Network and remote help
@@ -96,7 +105,9 @@ For SFC, DISM and chkdsk, boot the Windows PE image from the same stick ([window
 | ★ **NetworkManager** | Wired, Wi-Fi and mobile broadband; drivers from the Linux kernel and linux-firmware | |
 | ★ **SSH server**, **x11vnc**, **RustDesk** (downloads on first use) | Let someone help remotely | TeamViewer, AnyDesk |
 | **Remmina** | RDP and VNC client | Remote Desktop Connection |
-| **nmap**, **arp-scan** | Find devices and open ports | Advanced IP Scanner, Zenmap |
+| ★ **netdiscover**, **nmap**, **Zenmap**, **arp-scan** | Find devices and open ports (network scan in menu 1) | Wireless Network Watcher, Advanced IP Scanner |
+| ★ **speedtest-cli** | Internet speed test | Speedtest |
+| **PuTTY** | SSH, Telnet and serial console | PuTTY |
 | **Wireshark**, **tcpdump** | Capture and inspect traffic | Wireshark |
 | **mtr**, **traceroute**, **iperf3**, **iftop**, **nethogs** | Path, latency, throughput, who is using the network | WinMTR, PingPlotter, iperf |
 | **FileZilla**, **rclone**, **smbclient**, **sshfs** | FTP/SFTP, cloud drives, Windows shares | FileZilla, WinSCP |
@@ -109,7 +120,9 @@ kubectl ★, k9s, helm, kubectx/kubens, stern, ansible, rclone, git, jq.
 
 ## Everyday tools
 
-7-Zip, unar, xarchiver (archives) · KeePassXC (passwords) · Mousepad, vim, nano (text) ·
+7-Zip, unar, xarchiver (archives) · KeePassXC (passwords) · Mousepad, **Geany** (like Notepad++), vim, nano (text) ·
+★ **FSearch** (instant file search, like Everything) · **Meld** (compare files and folders, like WinMerge) ·
+**GHex** (hex editor, like HxD) · **GNOME Firmware** (firmware updates) · iotop (disk activity) ·
 Midnight Commander (two-pane file manager, like Total Commander) · htop, btop, Task Manager ·
 Evince (PDF) · Ristretto (images) · Galculator · on-screen keyboard · screenshots.
 

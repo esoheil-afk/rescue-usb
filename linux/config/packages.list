@@ -45,3 +45,7 @@ pv lsof strace psmisc keepassxc ansible zstd
 # --- Desktop look and integration -------------------------------------------------
 # conky: system info panel (like BGInfo); portals: stop Falkon/Qt "portal.Desktop" errors
 dbus-user-session conky-all xdg-desktop-portal xdg-desktop-portal-gtk papirus-icon-theme arc-theme
+
+# --- Hiren's-style everyday tools (v1.1): Everything, PuTTY, HxD, network scanner, speed test,
+#     lost partitions, disk activity, nmap GUI, firmware updates, Notepad++, WinMerge, input test
+fsearch putty ghex netdiscover speedtest-cli gpart iotop zenmap gnome-firmware geany meld evtest

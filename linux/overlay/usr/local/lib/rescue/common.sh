@@ -176,6 +176,15 @@ mount_part() {
 is_windows_root() { [ -d "$1/Windows/System32/config" ]; }
 is_linux_root()   { [ -f "$1/etc/os-release" ] && [ -d "$1/usr/bin" ]; }
 
+# pick_windows [ro|rw] -> asks for the Windows partition, mounts it, prints the mount point
+pick_windows() {
+  local dev mp
+  dev="$(pick_part "Which partition holds Windows (usually the largest NTFS one)?" 'ntfs')" || return 1
+  mp="$(mount_part "$dev" "${1:-ro}")" || { warn "Could not mount $dev"; return 1; }
+  is_windows_root "$mp" || { warn "$dev does not contain a Windows installation."; return 1; }
+  echo "$mp"
+}
+
 # Case-insensitive path inside a Windows volume (NTFS via ntfs3 is case sensitive on Linux).
 ipath() {  # ipath <root> <Windows\Style\Path> -> prints real path or nothing
   local cur="$1" part next

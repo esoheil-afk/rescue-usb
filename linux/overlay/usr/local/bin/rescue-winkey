@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Windows product keys (like ShowKeyPlus): the key in the PC's firmware and the installed Windows key.
+source /usr/local/lib/rescue/common.sh
+need_root "$@"
+rep="$(new_report product-key.txt)"
+if mp="$(pick_windows ro)"; then python3 /usr/local/lib/rescue/winkey.py "$mp"
+else python3 /usr/local/lib/rescue/winkey.py; fi | tee "$rep"
+echo; echo "Saved: $rep  (keep this file private: it contains the licence key)"
