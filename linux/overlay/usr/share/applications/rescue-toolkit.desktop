@@ -2,7 +2,7 @@
 Type=Application
 Name=Rescue Toolkit
 Comment=Malware scan, Windows and Linux repair, backup, disk and network tools
-Exec=xfce4-terminal --maximize --title "Rescue Toolkit" -x sudo rescue
+Exec=xfce4-terminal --geometry 100x34 --title "Rescue Toolkit" -x sudo rescue
 Icon=applications-system
 Categories=System;
 Terminal=false

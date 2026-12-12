@@ -9,7 +9,19 @@ for app in rescue-toolkit rescue-selftest rescue-malware rescue-autoruns rescue-
   [ -f "$f" ] || continue
   cp -f "$f" "$desk/"
   chmod +x "$desk/$app.desktop"
-  gio set -t string "$desk/$app.desktop" metadata::xfce-exe-checksum "$(sha256sum "$desk/$app.desktop" | cut -d' ' -f1)" 2>/dev/null
+done
+# Mark them trusted so XFCE does not show "Untrusted application launcher". The mark is stored by the
+# gvfs metadata service, which may not be up yet this early in the login: retry until it sticks.
+for try in 1 2 3 4 5 6 7 8 9 10; do
+  left=0
+  for f in "$desk"/*.desktop; do
+    sum="$(sha256sum "$f" | cut -d' ' -f1)"
+    gio info -a metadata::xfce-exe-checksum "$f" 2>/dev/null | grep -q "$sum" && continue
+    gio set -t string "$f" metadata::xfce-exe-checksum "$sum" 2>/dev/null
+    gio info -a metadata::xfce-exe-checksum "$f" 2>/dev/null | grep -q "$sum" || left=$((left+1))
+  done
+  [ $left -eq 0 ] && break
+  sleep 2
 done
 pgrep -u "$USER" -x lxpolkit >/dev/null || (lxpolkit >/dev/null 2>&1 &)
 nm-applet >/dev/null 2>&1 &
