@@ -1,6 +1,7 @@
 # Rescue USB: a Linux-based alternative to Hiren's BootCD PE
 
 [![Build Rescue Linux ISO](https://github.com/esoheil-afk/rescue-usb/actions/workflows/build-iso.yml/badge.svg)](https://github.com/esoheil-afk/rescue-usb/actions/workflows/build-iso.yml)
+[![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 [![Latest release](https://img.shields.io/github/v/release/esoheil-afk/rescue-usb?label=download)](https://github.com/esoheil-afk/rescue-usb/releases/latest)
 
 ![Rescue Linux desktop](docs/screenshots/social-preview.png)
@@ -197,3 +198,14 @@ to read.
 
 **Can I help?** Yes, see [CONTRIBUTING.md](CONTRIBUTING.md). Hardware reports, new online scripts and
 tool suggestions are all welcome.
+
+## License
+
+The code in this repository (build scripts, menus, tools, online scripts and docs) is free software
+under the [GNU General Public License v3.0 or later](LICENSE): use it, change it and share it, and if
+you share a changed version, share its source under the same license.
+
+The ISO also contains Ubuntu packages and downloaded tools (ClamAV, YARA rules, kubectl, helm and
+others). Each keeps its own license; the YARA rules from Neo23x0 signature-base are under the
+Detection Rule License 1.1.
+

@@ -41,3 +41,8 @@ linux/test/vm-selftest.sh linux/out/*.iso /tmp/vmtest   # QEMU boot + self-test,
 ```
 
 Shell scripts should pass `bash -n` and `shellcheck -S warning`.
+
+## License
+
+By contributing, you agree that your contribution is released under the project's license,
+the [GNU GPL v3.0 or later](LICENSE).
