@@ -62,6 +62,22 @@ Already in the image for this job: TestDisk, PhotoRec, ntfsundelete, Sleuth Kit 
   power, a recent backup reminder), shows the current layout, then opens GParted on that disk.
   Guide for doing it by hand: [docs/guides/extend-windows-c-drive.md](docs/guides/extend-windows-c-drive.md)
 
+## 2d. Burn-in and benchmark ("gamer" stress test, requested)
+
+Already on the stick: stress-ng (CPU), memtester (RAM), hardinfo2 / CPU-X (info), lm-sensors.
+Add (all in Ubuntu 26.04, small; watch the 2 GiB ISO limit):
+
+- **s-tui**: terminal graphs of CPU load, clock, temperature and power while stressing (like HWiNFO + Prime95 together).
+- **glmark2-x11** and **vkmark**: OpenGL and Vulkan GPU benchmarks with a score (like 3DMark / FurMark, lighter).
+- **sysbench**: CPU and RAM speed scores.
+- **fio**: disk read/write speed (like CrystalDiskMark).
+- **stressapptest**: Google's RAM stress test, catches flaky memory under load.
+- **`rescue-burnin`**: one menu entry. Pick 10 / 30 / 60 minutes; runs CPU + RAM + GPU stress together, logs
+  temperatures and clock throttling every few seconds, then writes `burnin.txt` to the stick with PASS/FAIL
+  (errors, max temperature, throttling) and the benchmark scores.
+- Optional download only (proprietary, large, never bundled): Unigine Superposition / Heaven.
+- Not available for Linux live use: Geekbench (paid), Prime95/mprime (not in Ubuntu), Phoronix Test Suite (not in 26.04).
+
 ## 3. Online scripts to write (`scripts/`, no ISO rebuild needed)
 
 - [ ] `win-product-key`: show the Windows product key from the firmware (MSDM table) and the registry
