@@ -178,12 +178,6 @@ that fits the job:
 | [Parted Magic](https://partedmagic.com/) | A polished, paid disk toolkit with support | You want a commercial product with support |
 | **Rescue USB** (this) | Guided Windows and Linux repair from a current Linux, with reports | You fix other people's PCs and want one up-to-date stick that explains itself |
 
-## Thanks
-
-Almost everything that does the real work on this stick (ClamAV, TestDisk, Clonezilla, GParted,
-chntpw, Ventoy, Ubuntu and many more) was built by other projects, most of them by volunteers. This
-repository only ties their tools together. **[Credits: every project this stick is built on →](CREDITS.md)**
-
 ## Project status
 
 Early and actively tested. It boots in UEFI with Secure Boot and in legacy BIOS, and runs on a real
@@ -205,7 +199,6 @@ Each of them asks first, but back up anything important before repairing a disk.
 | [`.github/workflows/build-iso.yml`](.github/workflows/build-iso.yml) | The monthly build and release |
 | [`docs/TOOLS.md`](docs/TOOLS.md) | Every tool on the stick, with its Windows equivalent |
 | [`ROADMAP.md`](ROADMAP.md) | Planned tools and features |
-| [`CREDITS.md`](CREDITS.md) | The projects this stick is built on, with thanks |
 
 ## FAQ
 
@@ -254,6 +247,6 @@ under the [GNU General Public License v3.0 or later](LICENSE): use it, change it
 you share a changed version, share its source under the same license.
 
 The ISO also contains Ubuntu packages and downloaded tools (ClamAV, YARA rules, kubectl, helm and
-others). Each keeps its own license (see [CREDITS.md](CREDITS.md)); the YARA rules from Neo23x0 signature-base are under the
+others). Each keeps its own license; the YARA rules from Neo23x0 signature-base are under the
 Detection Rule License 1.1.
 
