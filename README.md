@@ -81,18 +81,20 @@ the stick's root, or run [`windows/Prepare-RescueStick.ps1`](windows/README.md),
 
 ## Compared with Hiren's BootCD PE
 
-Hiren's BootCD PE is excellent, and this project borrows its idea. Pick whichever suits the job:
-one stick can hold both.
+Hiren's BootCD PE is excellent, actively maintained, and this project borrows its idea. Rescue Linux
+is not meant to replace it: it is another option, built on Linux, that starts quicker and needs
+less memory than a Windows PE system. Pick whichever suits the job: one stick can hold both.
 
 | | Hiren's BootCD PE | Rescue Linux |
 |---|---|---|
 | Base | Windows 11 PE | Ubuntu 26.04 LTS |
-| Updates | Occasional releases (the last in 2024) | Automatic monthly rebuild |
+| Updates | New releases from the Hiren's team ([download page](https://www.hirensbootcd.org/download/)) | Rebuilt automatically every month from the latest Ubuntu packages |
+| Startup and memory | Windows PE copies its whole system image into RAM before the desktop appears | Reads from the stick as needed; about 0.7 GB RAM in use at the desktop (measured in a VM) |
 | Network drivers | Windows PE driver set | Linux kernel and linux-firmware |
 | Windows-only tools (SFC, DISM, chkdsk) | Yes | No: use a Windows PE image from the same stick ([`windows/`](windows/README.md)) |
 | Repairs Linux installs | Limited | Yes |
 | Kubernetes and cloud CLIs | No | Yes |
-| Build | Free download; build not public | Open build script, rebuild it yourself |
+| Build | Free download | Open source build script: rebuild or change it yourself |
 
 ## Project status
 
