@@ -54,6 +54,8 @@ give Windows commands for PowerShell (not cmd syntax), and put steps in numbered
 - **Package checks under `pipefail`:** do not use `cmd | grep -q` (SIGPIPE makes it fail). Capture to
   a variable and test with `[[ =~ ]]`, as `build.sh` does.
 - **Shell scripts:** `bash -n` and `shellcheck -S warning` before committing.
+- ISO size: 2,084,071,424 bytes in Dec 2026 (with burn-in tools), about 60 MB under the 2 GiB
+  asset cap. Check the size before adding large packages.
 - Release assets are capped at 2 GiB; the workflow splits a bigger ISO. The ClamAV database is
   left out of the image for that reason; the stick downloads it (menu 2 > Update).
 
