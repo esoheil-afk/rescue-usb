@@ -199,6 +199,15 @@ to read.
 **Can I help?** Yes, see [CONTRIBUTING.md](CONTRIBUTING.md). Hardware reports, new online scripts and
 tool suggestions are all welcome.
 
+## Getting help
+
+- **Something doesn't work on your PC:** run the self-test (menu **T**) and open a
+  [hardware report](https://github.com/esoheil-afk/rescue-usb/issues/new/choose) with `selftest.txt`
+  attached. It is the fastest way to get a fix.
+- **A bug or an idea:** [open an issue](https://github.com/esoheil-afk/rescue-usb/issues/new/choose)
+  and pick the form that fits.
+- **A security problem:** report it privately, see [SECURITY.md](SECURITY.md).
+
 ## License
 
 The code in this repository (build scripts, menus, tools, online scripts and docs) is free software
