@@ -34,6 +34,28 @@ Already included and worth advertising in the menus: nmap, mtr, iperf3, Wireshar
 Remmina (RDP/VNC), GParted, GNOME Disks, GSmartControl, TestDisk/PhotoRec, ddrescue, Clonezilla,
 qdirstat, KeePassXC, HardInfo2, CPU-X, stress-ng, Memtest86+.
 
+## 2b. "Recuva-style" undelete (requested)
+
+Recuva is Windows-only freeware whose licence does not allow bundling, so it can't go in the Linux
+image. Plan:
+
+- [ ] **`rescue-undelete`** (menu + desktop icon): pick an NTFS partition, list deleted files **with their
+  names, folders and a recoverable %** (ntfsundelete, already in the image; the % plays the part of
+  Recuva's colours), filter by name/type/date, restore the chosen ones to *another* drive.
+  Fall back to TestDisk's NTFS/FAT/exFAT undelete, then PhotoRec for formatted disks.
+- [ ] **QPhotoRec** (PhotoRec with a GUI): not packaged by Ubuntu; fetch CGSecurity's static build in
+  `extras.sh` with a checksum.
+- [ ] **Recuva on the Windows side:** `Prepare-RescueStick.ps1` downloads the official portable
+  Recuva into `Tools\` on the stick (the user's own download, not redistributed by us); a PhoenixPE
+  shortcut runs it.
+- [ ] Optional download: **DMDE** free edition (Linux GUI, NTFS, RAID; free for non-commercial use,
+  4,000 files per folder per run). User-initiated via `rescue-get-extras dmde`, never bundled.
+- Not planned: Disk Drill, R-Studio, Recoverit, Stellar, DiskGenius, Data Rescue (paid or
+  Windows/Mac only; free tiers capped at 100 MB to 1 GB).
+
+Already in the image for this job: TestDisk, PhotoRec, ntfsundelete, Sleuth Kit (`fls`,
+`tsk_recover`), foremost, scalpel, ext4magic.
+
 ## 3. Online scripts to write (`scripts/`, no ISO rebuild needed)
 
 - [ ] `win-product-key`: show the Windows product key from the firmware (MSDM table) and the registry
