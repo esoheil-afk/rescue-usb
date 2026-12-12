@@ -14,8 +14,9 @@ of a Windows PE image, it runs a full, current Linux.
   No Windows PE licensing or driver injection to deal with.
 - **Keeps itself up to date.** GitHub rebuilds it on the 1st of every month from Ubuntu 26.04 LTS, so
   the kernel, drivers, scanners and tools are never years old.
-- **Drivers just work.** The Linux kernel and firmware cover nearly every network card and Wi-Fi chip,
-  so the rescue system gets online on most PCs without hunting for drivers.
+- **Wi-Fi and network drivers built in.** No hunting for drivers, no injecting them into a PE image:
+  the Linux kernel and linux-firmware already support nearly every Wi-Fi chip and network card
+  (Intel, Realtek, MediaTek, Qualcomm Atheros, Broadcom wired, USB adapters, phone tethering).
 - **Fixes Linux too:** GRUB repair, chroot, LUKS, LVM and RAID, not only Windows.
 - **Open and checkable.** Every tool is open source, the whole build is the script in this
   repository, and downloaded tools and scripts are checked against known SHA256 hashes.
@@ -29,16 +30,22 @@ stick without knowing Linux.** As far as we know, no other free rescue stick put
 1. **Guided Windows repair from Linux.** Menu entries, not commands: turn off Fast Startup so the disk
    can be written, unstick Windows Update, reset a local password, unlock BitLocker, list everything
    that starts at boot, inventory an offline Windows. Every change asks first, and registry edits keep a backup copy.
-2. **It tells you what works on *this* PC.** One self-test checks boot mode, drivers, network, disks,
+2. **Gets online on almost any PC, out of the box.** Getting a Windows PE stick onto Wi-Fi often means
+   finding the right driver and adding it to the image first. Here the drivers are already in the
+   kernel, updated every month: on the maintainer's Asus laptop, Wi-Fi connected on the first boot
+   with nothing installed. If a brand-new or unusual chip isn't supported yet, plug in a USB
+   network adapter or share a phone's connection over USB (USB tethering): both work without drivers.
+   The network menu shows which card has no driver, so you know at once.
+3. **It tells you what works on *this* PC.** One self-test checks boot mode, drivers, network, disks,
    scanners and the stick, then saves a plain-text report with serial numbers and Wi-Fi names removed.
    Attach it to an issue and the problem can be fixed for everyone.
-3. **New fixes without a new ISO.** Repair scripts download from this repository on demand, are
+4. **New fixes without a new ISO.** Repair scripts download from this repository on demand, are
    checked against SHA256 hashes, and are shown to you before anything runs.
-4. **Never years out of date.** Rebuilt automatically every month with the latest kernel, drivers,
+5. **Never years out of date.** Rebuilt automatically every month with the latest kernel, drivers,
    security fixes and malware rules, and it boots with Secure Boot on.
-5. **A report for every job.** Malware scans, disk health, burn-in tests, benchmarks and hardware
+6. **A report for every job.** Malware scans, disk health, burn-in tests, benchmarks and hardware
    inventories are saved to the stick, ready to hand to the PC's owner.
-6. **Works alongside Windows PE, not against it.** It shares a Ventoy stick with Hiren's or PhoenixPE,
+7. **Works alongside Windows PE, not against it.** It shares a Ventoy stick with Hiren's or PhoenixPE,
    so SFC and DISM jobs go to Windows PE and everything else boots in seconds into Linux.
 
 ## What it can do
@@ -124,7 +131,7 @@ does not have to load a whole Windows image before the desktop appears. Pick whi
 | Base | Windows 11 PE | Ubuntu 26.04 LTS |
 | Updates | New releases from the Hiren's team ([download page](https://www.hirensbootcd.org/download/)) | Rebuilt automatically every month from the latest Ubuntu packages |
 | Startup and memory | Windows PE copies its whole system image into RAM before the desktop appears | Reads from the stick as needed; about 0.7 GB RAM in use at the desktop (measured in a VM) |
-| Network drivers | Windows PE driver set | Linux kernel and linux-firmware |
+| Network and Wi-Fi drivers | Windows PE driver set; missing ones must be added to the image | Built into the Linux kernel and linux-firmware, updated monthly; phone USB tethering works too |
 | Windows-only tools (SFC, DISM, chkdsk) | Yes | No: use a Windows PE image from the same stick ([`windows/`](windows/README.md)) |
 | Repairs Linux installs | Limited | Yes |
 | Kubernetes and cloud CLIs | No | Yes |
