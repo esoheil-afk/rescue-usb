@@ -22,7 +22,7 @@ result() {
 section() { printf '\n===== %s =====\n' "$*"; say "Checking: $*" >&3; }
 scrub() { sed -E 's/([0-9a-f]{2}:){5}[0-9a-f]{2}/xx:xx:xx:xx:xx:xx/Ig; s/(SSID|ssid|Serial|serial)([:= ]+).*/\1\2<removed>/'; }
 
-say "Self-test: about a minute. Nothing on this PC's disks is changed." >&3
+say "Self-test: about a minute. The PC's disks are only opened read-only; the report is saved on the stick." >&3
 {
 
 # ---------------------------------------------------------------------------------------------

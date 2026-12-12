@@ -10,7 +10,7 @@ need_root "$@"
 dev="$(pick_part "Windows partition to analyse" 'ntfs')" || exit 1
 mp="$(mount_part "$dev" ro)" || die "Could not mount $dev"
 is_windows_root "$mp" || die "$dev does not contain a Windows installation."
-rep="$(new_report autoruns-$(basename "$dev").txt)"
+rep="$(new_report "autoruns-$(basename "$dev").txt" "$mp")"
 say "Reading registry hives, services, tasks and startup folders (hashing files takes a minute)..."
 python3 "$PY" "$mp" --csv "${rep%.txt}.csv" "$@" | tee "$rep"
 echo

@@ -3,7 +3,9 @@
 #   rescue-scan --update            update ClamAV signatures and YARA rules
 #   rescue-scan --quick [device]    startup items, user profiles, temp and download folders
 #   rescue-scan --full  [device]    the whole partition
-# Findings can be moved into a password-protected 7z (password: infected) on the stick.
+#   rescue-scan --restore           put quarantined files back
+# Findings you tick are moved into a password-protected 7z (password: infected) on the stick,
+# with their folder paths and a manifest, so they can be restored.
 source /usr/local/lib/rescue/common.sh
 need_root "$@"
 
@@ -16,8 +18,12 @@ update() {
   systemctl stop clamav-freshclam 2>/dev/null
   if freshclam --stdout; then
     # Keep a copy on the stick so scans work on PCs with no network.
-    local sdb; sdb="$(report_dir)/../clamav-db"
-    mkdir -p "$sdb" 2>/dev/null && cp -u /var/lib/clamav/*.c[lv]d "$sdb/" 2>/dev/null && echo "Signatures saved to the stick ($sdb)."
+    local s sdb; s="$(stick_dir)"; sdb="$s/clamav-db"
+    if [ -n "$s" ] && mkdir -p "$sdb" 2>/dev/null && cp -u /var/lib/clamav/*.c[lv]d "$sdb/" 2>/dev/null; then
+      echo "Signatures saved to the stick ($sdb)."
+    else
+      warn "No writable rescue stick found: the signatures are kept only until this PC is switched off."
+    fi
   else
     warn "freshclam failed; scanning with the signatures already available."
   fi
@@ -72,8 +78,8 @@ scan() {
   local mp; mp="$(mount_part "$dev" ro)" || die "Could not mount $dev"
   CLAMDB=/var/lib/clamav
   if ! ls $CLAMDB/daily.c[lv]d >/dev/null 2>&1; then
-    local sdb; sdb="$(report_dir)/../clamav-db"
-    if ls "$sdb"/daily.c[lv]d >/dev/null 2>&1; then
+    local s sdb; s="$(stick_dir)"; sdb="$s/clamav-db"
+    if [ -n "$s" ] && ls "$sdb"/daily.c[lv]d >/dev/null 2>&1; then
       CLAMDB="$sdb"; say "Using ClamAV signatures saved on the stick ($(date -r "$sdb"/daily.c[lv]d +%Y-%m-%d))."
     else
       warn "No ClamAV signatures yet."; update
@@ -81,7 +87,7 @@ scan() {
     fi
   fi
 
-  local rep; rep="$(new_report scan-$(basename "$dev").txt)"; local dir; dir="$(dirname "$rep")"
+  local rep; rep="$(new_report "scan-$(basename "$dev").txt" "$mp")"; local dir; dir="$(dirname "$rep")"
   local list="$dir/targets.txt"
   if [ "$mode" = full ]; then echo "$mp" >"$list"
   elif is_windows_root "$mp"; then targets_windows "$mp" | sort -u >"$list"
@@ -117,26 +123,87 @@ scan() {
   echo; echo "Report folder: $dir"
 }
 
+# Windows system folders: ClamAV false positives there are common, and deleting a system file can
+# leave Windows unbootable. Hits in these folders start unticked.
+is_system_path() { [[ "${1,,}" =~ ^windows/(system32|syswow64|winsxs)/ ]]; }
+
 quarantine() {
-  local dev="$1" mp="$2" dir="$3"
-  whiptail --title "Quarantine" --yesno "ClamAV found $(wc -l <"$dir/clamav-found.txt") infected file(s).\n\nMove them into quarantine.7z (password: infected) in the report folder and delete the originals?\n\nThis remounts $dev read-write. If Windows was hibernated or used Fast Startup this is refused; boot Windows, shut down fully (hold Shift), and scan again." 16 76 || return
-  umount "$mp" && mount_part "$dev" rw >/dev/null || { warn "Read-write mount failed; nothing was moved."; return; }
-  if ! touch "$mp/.rescue-w" 2>/dev/null; then warn "Partition is still read-only; nothing was moved."; return; fi
+  local dev="$1" mp="$2" dir="$3" i=0 line f rel sig args=() pick n
+  local -a rels=() sigs=()
+  while IFS= read -r line; do
+    f="${line%: * FOUND}"; sig="${line##*: }"; sig="${sig% FOUND}"
+    rel="${f#"$mp"/}"
+    [ "$rel" != "$f" ] || continue     # outside this partition
+    rels+=("$rel"); sigs+=("$sig")
+    if is_system_path "$rel"; then n=OFF; else n=ON; fi
+    args+=("$i" "$(printf '%.44s  %.20s' "$rel" "$sig")" "$n")
+    i=$((i+1))
+  done <"$dir/clamav-found.txt"
+  [ "$i" -gt 0 ] || return
+  pick=$(whiptail --title "Quarantine" --separate-output --checklist \
+"Ticked files are moved into quarantine.7z (password: infected) in the report folder and deleted
+from the disk. Untick anything you are not sure about. Files inside Windows\\System32, SysWOW64 and
+WinSxS start unticked: false alarms happen there, and deleting a system file can stop Windows
+from booting. Everything can be put back later (menu 2: Restore from quarantine)." \
+    24 78 12 "${args[@]}" 3>&1 1>&2 2>&3) || return
+  [ -n "$pick" ] || { echo "Nothing selected; no files were changed."; return; }
+  mp="$(mount_part "$dev" rw)" || { warn "Read-write mount failed; nothing was moved."; return; }
+  touch "$mp/.rescue-w" 2>/dev/null || { warn "Partition is still read-only; nothing was moved."; return; }
   rm -f "$mp/.rescue-w"
-  sed -E 's/: [^:]+ FOUND$//' "$dir/clamav-found.txt" | while read -r f; do
-    [ -f "$f" ] || continue
-    if 7z a -pinfected -mhe=on "$dir/quarantine.7z" "$f" >/dev/null; then
-      rm -f "$f" && echo "Quarantined: $f" | tee -a "$dir/quarantine.txt"
+  local list="$dir/quarantine-list.tmp" man="$dir/quarantine.txt"
+  : >"$list"
+  [ -f "$man" ] || printf '# Quarantine manifest: partition UUID, path inside it, SHA256, detection, date\n' >"$man"
+  local uuid; uuid="$(blkid -o value -s UUID "$dev")"
+  for n in $pick; do
+    rel="${rels[$n]}"
+    [ -f "$mp/$rel" ] || continue
+    printf '%s\n' "$rel" >"$list"
+    # Relative paths from a list file: 7z keeps the folders, and names starting with @ or - are safe.
+    if (cd "$mp" && 7z a -pinfected -mhe=on -spf2 "$dir/quarantine.7z" -i@"$list" >/dev/null); then
+      printf '%s\t%s\t%s\t%s\t%s\n' "$uuid" "$rel" "$(sha256sum "$mp/$rel" | cut -d' ' -f1)" "${sigs[$n]}" "$(date '+%F %T')" >>"$man"
+      rm -f "$mp/$rel" && echo "Quarantined: $rel"
     else
-      warn "Could not archive $f; left in place."
+      warn "Could not archive $rel; left in place."
     fi
   done
-  sync
+  rm -f "$list"; sync
+  echo "Manifest: $man"
+}
+
+# Put files back from a quarantine.7z on the stick.
+restore() {
+  local qs=() q dir man dev mp args=() i=0 pick n uuid rel
+  local -a rels=() uuids=()
+  while IFS= read -r q; do qs+=("$q" "$(basename "$(dirname "$q")")"); done \
+    < <(find "$(report_dir)" -name quarantine.7z 2>/dev/null | sort -r)
+  [ ${#qs[@]} -gt 0 ] || die "No quarantine.7z found in $(report_dir)."
+  q=$(whiptail --title "Restore from quarantine" --menu "Which scan's quarantine?" 20 78 10 "${qs[@]}" 3>&1 1>&2 2>&3) || return
+  dir="$(dirname "$q")"; man="$dir/quarantine.txt"
+  [ -f "$man" ] || die "No manifest (quarantine.txt) next to $q: files from before this version cannot be restored automatically. Open it with 7-Zip (password: infected)."
+  while IFS=$'\t' read -r uuid rel _ _ _; do
+    [[ "$uuid" == \#* ]] && continue
+    uuids+=("$uuid"); rels+=("$rel"); args+=("$i" "$(printf '%.60s' "$rel")" OFF); i=$((i+1))
+  done <"$man"
+  pick=$(whiptail --title "Restore from quarantine" --separate-output --checklist \
+    "Tick the files to put back where they were. Existing files are not overwritten." 22 78 12 \
+    "${args[@]}" 3>&1 1>&2 2>&3) || return
+  for n in $pick; do
+    dev="$(blkid -U "${uuids[$n]}" 2>/dev/null)" || { warn "The partition of ${rels[$n]} is not connected; skipped."; continue; }
+    mp="$(mount_part "$dev" rw)" || { warn "Cannot write to $dev; skipped ${rels[$n]}."; continue; }
+    printf '%s\n' "${rels[$n]}" >"$dir/restore-list.tmp"
+    if 7z x -pinfected -aos -o"$mp" "$q" -i@"$dir/restore-list.tmp" >/dev/null; then
+      echo "Restored: ${rels[$n]}" | tee -a "$dir/restored.txt"
+    else
+      warn "Could not restore ${rels[$n]}."
+    fi
+  done
+  rm -f "$dir/restore-list.tmp"; sync
 }
 
 case "${1:-}" in
   --update) update ;;
   --quick)  scan quick "${2:-}" ;;
   --full)   scan full "${2:-}" ;;
-  *) echo "Usage: rescue-scan --update | --quick [device] | --full [device]"; exit 1 ;;
+  --restore) restore ;;
+  *) echo "Usage: rescue-scan --update | --quick [device] | --full [device] | --restore"; exit 1 ;;
 esac

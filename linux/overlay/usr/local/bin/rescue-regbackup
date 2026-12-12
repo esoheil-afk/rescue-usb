@@ -3,7 +3,7 @@
 source /usr/local/lib/rescue/common.sh
 need_root "$@"
 mp="$(pick_windows ro)" || exit 1
-dest="$(dirname "$(new_report x)")/registry-backup"
+dest="$(dirname "$(new_report x "$mp")")/registry-backup"
 mkdir -p "$dest"
 cfg="$(ipath "$mp" 'Windows\System32\config')"
 for h in SAM SECURITY SOFTWARE SYSTEM DEFAULT; do

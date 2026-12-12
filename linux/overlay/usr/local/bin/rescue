@@ -49,6 +49,7 @@ menu_malware() {
       update   "Update ClamAV signatures and YARA rules (needs network)" \
       quick    "Quick scan: startup items, user profiles, temp folders" \
       full     "Full scan of a partition (ClamAV + YARA)" \
+      restore  "Restore files from quarantine" \
       autoruns "Windows startup items report (offline Autoruns)" \
       linux    "Linux rootkit and persistence check" \
       hashes   "Look up startup files online by hash (VirusTotal / CIRCL)" \
@@ -58,6 +59,7 @@ menu_malware() {
       update) run rescue-scan --update ;;
       quick) run rescue-scan --quick ;;
       full) run rescue-scan --full ;;
+      restore) run rescue-scan --restore ;;
       autoruns) run rescue-winautoruns ;;
       linux) run rescue-linuxcheck ;;
       hashes) run rescue-hashcheck ;;

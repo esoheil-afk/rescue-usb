@@ -5,6 +5,7 @@ need_root "$@"
 src="$(pick_part "Failing disk or partition to copy FROM" '.')" || exit 1
 dst="$(pick_part "Healthy drive to save the image ON (must be bigger)" 'ext|ntfs|exfat|xfs|btrfs')" || exit 1
 [ "$src" = "$dst" ] && die "Source and destination are the same."
+same_disk "$src" "$dst" && die "$dst is on the same physical disk as $src. Save the image on a DIFFERENT healthy drive: writing to a failing disk while rescuing it can destroy what is left."
 mp="$(mount_part "$dst" rw)" || die "Could not mount $dst"
 img="$mp/rescue-images/$(basename "$src")-$(date +%Y%m%d).img"; mkdir -p "$(dirname "$img")"
 need=$(blockdev --getsize64 "$src"); have=$(df --output=avail -B1 "$mp" | tail -1)

@@ -1,25 +1,54 @@
 #!/usr/bin/env bash
 # Copy user data off a Windows or Linux system before changing anything.
-#   rescue-backup --windows   Users\*\{Desktop,Documents,Downloads,Pictures,Music,Videos,Favorites} + browser profiles
+#   rescue-backup --windows   Users\*\{Desktop,Documents,Downloads,Pictures,Music,Videos,Favorites,OneDrive*} + browser bookmarks
 #   rescue-backup --linux     /home, /root and /etc
+# Files that could not be copied are listed in COPY-ERRORS.txt; OneDrive "online-only" files (their
+# content is in the cloud, not on this disk) are skipped and listed in NOT-BACKED-UP-cloud-only.txt.
 source /usr/local/lib/rescue/common.sh
 need_root "$@"
 src="$(pick_part "Partition to back up FROM" 'ntfs|ext|xfs|btrfs|f2fs')" || exit 1
 smp="$(mount_part "$src" ro)" || die "Could not mount $src"
 dst="$(pick_part "Drive to back up TO (external disk)" 'ntfs|exfat|ext|xfs|btrfs|vfat')" || exit 1
 [ "$src" = "$dst" ] && die "Choose a different drive to back up to."
+if same_disk "$src" "$dst"; then
+  whiptail --defaultno --title "Same disk!" --yesno "$dst is another partition on the SAME physical disk as $src.\n\nIf that disk is failing or gets wiped, the backup is lost with it. Use an external drive.\n\nBack up to the same disk anyway?" 13 72 || exit 0
+fi
 dmp="$(mount_part "$dst" rw)" || die "Could not mount $dst"
-out="$dmp/rescue-backup/$(hostname -s)-$(basename "$src")-$(date +%Y%m%d-%H%M)"; mkdir -p "$out"
-copy() { rsync -rltD --info=progress2 --no-inc-recursive --exclude 'AppData/Local/Temp/' "$@"; }
+name="$(computer_name "$smp")"; [ -n "$name" ] || name="pc"
+out="$dmp/rescue-backup/$name-$(basename "$src")-$(date +%Y%m%d-%H%M)"; mkdir -p "$out" || die "Cannot write to $dst"
+errs="$out/COPY-ERRORS.txt"; cloud="$out/NOT-BACKED-UP-cloud-only.txt"
+rc_all=0
+copy() {  # copy <source path> <destination folder>
+  local ex rc=0
+  ex="$(mktemp)"
+  if [ "$(fstype "$src")" = ntfs ]; then
+    # Online-only cloud files: list them, and exclude them (anchored at the transfer root). rsync
+    # wildcards in a name are replaced by '?', which then matches that character.
+    python3 /usr/local/lib/rescue/cloudfiles.py "$1" | tee -a "$cloud" | sed 's/[][*?\\]/?/g; s|^|/|' > "$ex"
+  fi
+  rsync -rltD --info=progress2 --no-inc-recursive --exclude 'AppData/Local/Temp/' --exclude-from="$ex" \
+        "$1" "$2" 2> >(tee -a "$errs" >&2) || rc=$?
+  rm -f "$ex"
+  [ $rc -eq 0 ] || { warn "Some files under $1 were not copied (rsync code $rc)."; rc_all=$rc; }
+}
 case "${1:---windows}" in
   --windows)
     is_windows_root "$smp" || die "No Windows on $src"
     for u in "$(ipath "$smp" Users)"/*/; do
       n="$(basename "$u")"; case "$n" in Default|"Default User"|"All Users"|Public) continue ;; esac
       say "User $n"
-      for f in Desktop Documents Downloads Pictures Music Videos Favorites Contacts OneDrive \
-               'AppData/Roaming/Mozilla/Firefox/Profiles' 'AppData/Local/Google/Chrome/User Data/Default/Bookmarks' \
-               'AppData/Local/Microsoft/Edge/User Data/Default/Bookmarks' 'AppData/Roaming/Microsoft/Signatures'; do
+      items=(Desktop Documents Downloads Pictures Music Videos Favorites Contacts
+             'AppData/Roaming/Mozilla/Firefox/Profiles' 'AppData/Roaming/Microsoft/Signatures')
+      # OneDrive folders: "OneDrive", "OneDrive - Company name"...
+      for o in "$u"/[Oo]ne[Dd]rive*/; do [ -d "$o" ] && items+=("$(basename "$o")"); done
+      # Bookmarks of every Chrome and Edge profile (Default, Profile 1, Profile 2...).
+      for b in 'Google/Chrome' 'Microsoft/Edge'; do
+        ud="$(ipath "$u" "AppData\\Local\\${b//\//\\}\\User Data")" || continue
+        for pr in "$ud"/*/; do
+          [ -f "$pr/Bookmarks" ] && items+=("AppData/Local/$b/User Data/$(basename "$pr")/Bookmarks")
+        done
+      done
+      for f in "${items[@]}"; do
         p="$(ipath "$u" "${f//\//\\}")" || continue
         mkdir -p "$out/$n/$(dirname "$f")"; copy "$p" "$out/$n/$(dirname "$f")/"
       done
@@ -30,3 +59,12 @@ case "${1:---windows}" in
 esac
 sync
 du -sh "$out"; echo "Backup in $out"
+if [ -s "$cloud" ]; then
+  warn "$(wc -l < "$cloud") OneDrive/cloud 'online-only' files were NOT backed up: their content is not on this disk."
+  echo "   They are listed in $cloud. They are safe in the cloud account; sign in at onedrive.com to get them."
+else rm -f "$cloud"; fi
+if [ "$rc_all" -ne 0 ] || [ -s "$errs" ]; then
+  warn "The backup is INCOMPLETE. Files that failed are listed in $errs"
+  exit 1
+fi
+rm -f "$errs"; say "All files were copied."

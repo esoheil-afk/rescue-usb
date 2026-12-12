@@ -24,7 +24,7 @@ remmina remmina-plugin-rdp remmina-plugin-vnc x11vnc cifs-utils smbclient
 clamav clamav-freshclam clamtk yara python3-yara python3-pefile osslsigncode rkhunter chkrootkit unhide lynis
 
 # --- Windows: registry, passwords, BitLocker, boot, WIM ------------------------
-chntpw libhivex-bin libwin-hivex-perl python3-hivex debsums regripper dislocker ntfs-3g wimtools efibootmgr mokutil os-prober grub-pc-bin grub-efi-amd64-bin
+minisign chntpw libhivex-bin libwin-hivex-perl python3-hivex debsums regripper dislocker ntfs-3g wimtools efibootmgr mokutil os-prober grub-pc-bin grub-efi-amd64-bin
 
 # --- Disks, partitions, file systems ------------------------------------------
 gparted gnome-disk-utility parted gdisk fdisk dosfstools exfatprogs mtools btrfs-progs xfsprogs e2fsprogs f2fs-tools
