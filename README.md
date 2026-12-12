@@ -20,6 +20,27 @@ of a Windows PE image, it runs a full, current Linux.
 - **Open and checkable.** Every tool is open source, the whole build is the script in this
   repository, and downloaded tools and scripts are checked against known SHA256 hashes.
 
+## Why this one
+
+There are good rescue disks already (see [Similar projects](#similar-projects)). This one is built
+around a single idea: **a technician should be able to fix a Windows PC from a light, current Linux
+stick without knowing Linux.** As far as we know, no other free rescue stick puts all of this together:
+
+1. **Guided Windows repair from Linux.** Menu entries, not commands: turn off Fast Startup so the disk
+   can be written, unstick Windows Update, reset a local password, unlock BitLocker, list everything
+   that starts at boot, inventory an offline Windows. Every change asks first, and registry edits keep a backup copy.
+2. **It tells you what works on *this* PC.** One self-test checks boot mode, drivers, network, disks,
+   scanners and the stick, then saves a plain-text report with serial numbers and Wi-Fi names removed.
+   Attach it to an issue and the problem can be fixed for everyone.
+3. **New fixes without a new ISO.** Repair scripts download from this repository on demand, are
+   checked against SHA256 hashes, and are shown to you before anything runs.
+4. **Never years out of date.** Rebuilt automatically every month with the latest kernel, drivers,
+   security fixes and malware rules, and it boots with Secure Boot on.
+5. **A report for every job.** Malware scans, disk health, burn-in tests, benchmarks and hardware
+   inventories are saved to the stick, ready to hand to the PC's owner.
+6. **Works alongside Windows PE, not against it.** It shares a Ventoy stick with Hiren's or PhoenixPE,
+   so SFC and DISM jobs go to Windows PE and everything else boots in seconds into Linux.
+
 ## What it can do
 
 | Job | Tools |
@@ -95,6 +116,21 @@ less memory than a Windows PE system. Pick whichever suits the job: one stick ca
 | Repairs Linux installs | Limited | Yes |
 | Kubernetes and cloud CLIs | No | Yes |
 | Build | Free download | Open source build script: rebuild or change it yourself |
+
+## Similar projects
+
+Rescue disks are an old and friendly field, and these projects are all worth knowing. Pick the one
+that fits the job:
+
+| Project | Best at | Pick it when |
+|---|---|---|
+| [Hiren's BootCD PE](https://www.hirensbootcd.org/) | A familiar Windows PE desktop with Windows tools | You need SFC, DISM, chkdsk or Windows-only programs |
+| [SystemRescue](https://www.system-rescue.org/) | A lean, well-maintained Linux toolkit for administrators | You are comfortable on the command line and want a small, proven system |
+| [MediCat USB](https://medicatusb.com/) | A large Ventoy collection of many rescue images | You want many separate tools and images on one stick |
+| [Rescatux](https://www.supergrubdisk.org/rescatux/) | Simple wizards for boot and password problems | The only problem is GRUB, the boot loader or a lost password |
+| [Clonezilla](https://clonezilla.org/), [GParted Live](https://gparted.org/livecd.php) | One job each: imaging, partitioning | You need only that one job (both are included here too) |
+| [Parted Magic](https://partedmagic.com/) | A polished, paid disk toolkit with support | You want a commercial product with support |
+| **Rescue USB** (this) | Guided Windows and Linux repair from a current Linux, with reports | You fix other people's PCs and want one up-to-date stick that explains itself |
 
 ## Project status
 
