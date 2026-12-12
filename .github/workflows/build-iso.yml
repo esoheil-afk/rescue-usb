@@ -52,8 +52,8 @@ jobs:
           cd out
           sudo chown -R "$(id -u):$(id -g)" .   # build.sh ran as root
           iso=$(ls rescue-linux-*.iso)
-          if [ "$(stat -c %s "$iso")" -gt 2000000000 ]; then
-            split -b 1900M -d -a 1 "$iso" "$iso.part"
+          if [ "$(stat -c %s "$iso")" -ge 2147483648 ]; then
+            split -b 2000M -d -a 1 "$iso" "$iso.part"
             rm "$iso"
             echo "ISO split into parts; join them before use (see the release notes)."
           fi
