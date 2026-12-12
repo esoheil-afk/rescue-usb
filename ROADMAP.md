@@ -8,7 +8,7 @@ note how they were tested. Suggestions welcome as GitHub Issues.
 - [ ] Self-test report from the owner's laptop on the 2026.12.11+ image; fix what it flags
 - [ ] Falkon opens from the menu and the desktop icon on real hardware
 - [ ] ClamAV: menu 2 > Update downloads signatures and saves them to the stick; a scan finds EICAR
-- [ ] `rescue-get-extras` with real internet (k9s, helm, kubectx, stern, RustDesk, netboot.xyz)
+- [ ] `rescue-get-extras` with real internet (k9s, helm, kubectx, stern, RustDesk, Notepad Next, netboot.xyz)
 - [ ] BitLocker unlock with a recovery key; password reset with chntpw on a test Windows
 - [ ] Online scripts (`scripts/win-*.sh`) on a test Windows disk
 - [ ] `Prepare-RescueStick.ps1` on a real stick; PhoenixPE add-ons in PEBakery

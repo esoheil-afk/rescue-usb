@@ -75,7 +75,7 @@ BootCD PE is a separate project; this table is our reading of its public program
 | 7-Zip | **7-Zip** | ✅ same program |
 | Everything | **FSearch** (menu 5: Find files) | 🆕 |
 | HxD | **GHex** | 🆕 |
-| Notepad, Notepad++ | **Mousepad**, **Geany** | 🆕 Geany |
+| Notepad, Notepad++ | **Notepad Next** (a rebuild of Notepad++ with the same engine and layout), **Mousepad**, **Geany** | 🆕 Notepad Next, Geany |
 | Total Commander | **Midnight Commander** (two panels, in the terminal), **Thunar** (press F3 for a split view) | ✅ |
 | TreeSize Free | **QDirStat**, Baobab, ncdu | ✅ |
 | WinMerge | **Meld** | 🆕 |

@@ -12,7 +12,7 @@ give Windows commands for PowerShell (not cmd syntax), and put steps in numbered
 | `linux/` | **Rescue Linux** ISO: Ubuntu 26.04 LTS (resolute) live image, XFCE, casper boot |
 | `linux/build.sh` | Builder. Stages: `bootstrap packages extras overlay squash iso`; each can be rerun alone (`sudo ./build.sh overlay squash iso`). Env: `WORK`, `OUT`, `MIRROR`, `EXTRAS` |
 | `linux/config/packages.list` | Ubuntu packages. Missing names are skipped and listed in `BUILD-NOTES.txt` |
-| `linux/config/extras.sh` | Non-archive tools (kubectl k9s kubectx stern helm rustdesk yara_rules netbootxyz clamav_db). Runs at build time and on the stick as `rescue-get-extras` |
+| `linux/config/extras.sh` | Non-archive tools (kubectl k9s kubectx stern helm rustdesk notepadnext yara_rules netbootxyz clamav_db). Runs at build time and on the stick as `rescue-get-extras` |
 | `linux/config/grub.cfg`, `grub-bios-stub.cfg` | Boot menu. UEFI uses Ubuntu's signed shim+GRUB (Secure Boot works); BIOS uses a grub-mkstandalone core image |
 | `linux/overlay/` | Files copied over the image: `usr/local/bin/rescue*` tools, `usr/local/lib/rescue/common.sh` helpers, desktop files, conky panel, NetworkManager/xfconf overrides |
 | `linux/test/` | QEMU test harnesses (see Testing) |
@@ -90,7 +90,9 @@ Verified by the owner on a real laptop (Dec 2026): boots, Wi-Fi driver works, me
 Not yet verified anywhere: Falkon window on real hardware after the D-Bus fix, ClamAV update and
 scanning, `rescue-get-extras` on real internet, BitLocker unlock, chntpw password reset, registry
 hive parsing on a real Windows, `win-*` online scripts on a real Windows disk, rescue-winboot,
-rescue-chroot, rescue-burnin and rescue-benchmark (tested only in a chroot without sensors, GPU or disk access), the 1.1 tools rescue-winkey, rescue-bsod, rescue-driverexport, rescue-regbackup, rescue-surfacescan (tested on fake Windows trees, generated crash dumps and an image file; the screen/keyboard test rendered on Xvfb), Prepare-RescueStick.ps1, the PhoenixPE add-ons in PEBakery.
+rescue-chroot, rescue-burnin and rescue-benchmark (tested only in a chroot without sensors, GPU or disk access), the 1.1 tools rescue-winkey, rescue-bsod, rescue-driverexport, rescue-regbackup, rescue-surfacescan (tested on fake Windows trees, generated crash dumps and an image file; the screen/keyboard test rendered on Xvfb), Prepare-RescueStick.ps1, the PhoenixPE add-ons in PEBakery, Notepad Next
+(`get_notepadnext` in extras.sh: the AppImage asset name and `--appimage-extract` in the chroot were
+never run, because the sandbox cannot reach other GitHub projects; check BUILD-NOTES.txt and the ISO size after the first build).
 
 ## Working with the owner
 

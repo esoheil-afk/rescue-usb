@@ -27,6 +27,7 @@ installs while they are offline.
 | Recovery | TestDisk, PhotoRec, foremost, scalpel, ext4magic, Sleuth Kit, Guymager | menu 5 |
 | Testing | Memtest86+ (boot menu), memtester, stress-ng, sensors, HardInfo2, CPU-X, inxi | menu 6 |
 | Network | NetworkManager (Wi-Fi/wired/mobile), Falkon browser, nmap, Wireshark, mtr, iperf3, FileZilla, rclone, SMB | menu 1 |
+| Text editing | Notepad Next (Notepad++ rebuild, fetched at build time; default for text files), Geany, Mousepad, Meld, GHex | menu E, desktop icon, `notepadnext` |
 | Remote | SSH server, x11vnc screen sharing, Remmina RDP/VNC client, RustDesk (fetched online) | menu 1 |
 | Utility launcher from the web | netboot.xyz (boots dozens of tools from the internet): `rescue-get-extras` saves `netboot.xyz.iso` on the stick for the Ventoy menu. Plus **your own script toolbox** with SHA256 checking | `rescue-online`, menu 7 |
 | New: Kubernetes / cloud | kubectl, k9s, kubectx/kubens, stern, helm included in GitHub releases (`rescue-get-extras` fetches any that are missing); ansible, ssh, rclone | menu 9, `rescue-get-extras` |

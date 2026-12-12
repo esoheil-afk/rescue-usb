@@ -64,6 +64,24 @@ get_rustdesk() {
   ok rustdesk "$v"
 }
 
+get_notepadnext() {
+  # Notepad Next: a free rebuild of Notepad++ for Linux (same Scintilla editing engine, same layout).
+  # Published as an AppImage only; unpacked here so it runs without FUSE.
+  local v url
+  v="$(gh_latest dail8859/NotepadNext)" || return 1
+  url="$($C "https://github.com/dail8859/NotepadNext/releases/expanded_assets/$v" |
+         grep -oE "/dail8859/NotepadNext/releases/download/$v/[^\"]+\.AppImage" | grep -viE 'arm|aarch64' | head -1)"
+  [ -n "$url" ] || return 1
+  $C -o "$TMP/nn.AppImage" "https://github.com$url" || return 1
+  chmod +x "$TMP/nn.AppImage"
+  (cd "$TMP" && ./nn.AppImage --appimage-extract >/dev/null 2>&1) || return 1
+  [ -x "$TMP/squashfs-root/AppRun" ] || return 1
+  rm -rf "$DEST/notepadnext"; mv "$TMP/squashfs-root" "$DEST/notepadnext"
+  chmod -R a+rX "$DEST/notepadnext"
+  cp -L "$DEST/notepadnext/.DirIcon" /usr/share/pixmaps/notepadnext.png 2>/dev/null
+  ok notepadnext "$v ($(du -sh "$DEST/notepadnext" | cut -f1) unpacked)"
+}
+
 get_yara_rules() {
   # Florian Roth's signature-base: YARA rules for malware, webshells and hack tools (Detection Rule License 1.1).
   rm -rf "$TMP/sb"
@@ -102,7 +120,7 @@ get_clamav_db() {
   ok clamav_db "$(sigtool --info /var/lib/clamav/daily.c[lv]d 2>/dev/null | awk '/^Build time/{print $3,$4,$5}')"
 }
 
-ITEMS="${*:-kubectl k9s kubectx stern helm rustdesk yara_rules netbootxyz clamav_db}"
+ITEMS="${*:-kubectl k9s kubectx stern helm rustdesk notepadnext yara_rules netbootxyz clamav_db}"
 for i in $ITEMS; do
   echo "--- $i"
   "get_$i" || fail "$i" "download or checksum failed"

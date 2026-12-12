@@ -57,7 +57,7 @@ jobs:
         env:
           # The ClamAV database (~250 MB) is left out so the ISO stays under GitHub's 2 GiB
           # release-file limit; the stick downloads it on first use and keeps a copy.
-          EXTRAS: "kubectl k9s kubectx stern helm yara_rules netbootxyz"   # rustdesk: downloaded on first use (needs internet anyway)
+          EXTRAS: "kubectl k9s kubectx stern helm notepadnext yara_rules netbootxyz"   # rustdesk: downloaded on first use (needs internet anyway)
         run: |
           sudo --preserve-env=EXTRAS,VERSION WORK="$RUNNER_TEMP/work" OUT="$GITHUB_WORKSPACE/out" ./linux/build.sh
           ls -l out
