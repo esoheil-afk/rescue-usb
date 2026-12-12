@@ -35,7 +35,9 @@ committed or uploaded anywhere: whoever has it can make every stick run their sc
 - Secret key: on the owner's own PC only (and an offline backup), protected by a password.
 - Public key: `linux/overlay/etc/rescue/online-scripts.pub`, committed, built into the ISO.
 
-Until that public key file exists, sticks treat the project's own source as unsigned and ask for an
-extra confirmation. Once it is in a released ISO, every index change must be signed.
+The build-iso workflow runs `scripts/check-signature.sh` first and stops if the public key or
+`index.txt.minisig` is missing, or if the signature does not match `index.txt`. So every change to
+`index.txt` (any script change) must be signed and committed before the next ISO can be built.
+Run `./scripts/check-signature.sh` yourself to check before pushing.
 
 A stick uses this index unless an `online-sources.conf` in the root of the stick lists other sources.

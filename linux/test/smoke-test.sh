@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Quick pass/fail check of a built ISO. The release workflow runs it before publishing.
 #   1. The ISO has a BIOS and a UEFI El Torito boot entry and the boot files they need.
-#   2. The live file system contains the Rescue Toolkit and the key tools.
+#   2. The live file system contains the Rescue Toolkit and the key tools, and the public key for
+#      the online scripts (/etc/rescue/online-scripts.pub). When run from the repository, the
+#      repository's signed scripts/index.txt must verify with the key read out of the ISO.
 #   3. The ISO's own kernel and initrd boot in QEMU, BIOS machine, up to the graphical desktop
 #      target (seen on a serial console). Uses KVM when /dev/kvm is usable, else slow emulation.
 # It does not show the GRUB menu working: boot-test.sh takes screenshots for that.
@@ -37,10 +39,24 @@ lba="$(xorriso -indev "$ISO" -find /casper/filesystem.squashfs -exec report_lba 
 ls="$(unsquashfs -o $((lba * 2048)) -l "$ISO" 2>/dev/null)"
 for f in usr/local/bin/rescue usr/local/lib/rescue/common.sh usr/local/bin/rescue-scan usr/bin/clamscan \
          usr/bin/minisign usr/sbin/chntpw usr/bin/ddrescue usr/bin/testdisk usr/sbin/gparted usr/sbin/nwipe \
-         usr/bin/hivexregedit usr/bin/dislocker usr/sbin/cryptsetup usr/bin/7z etc/rescue-version; do
+         usr/bin/hivexregedit usr/bin/dislocker usr/sbin/cryptsetup usr/bin/7z etc/rescue-version \
+         etc/rescue/online-scripts.pub; do
   [[ "$ls" == *"squashfs-root/$f"$'\n'* ]] || fail "live system lacks /$f"
 done
 pass "key programs present"
+
+# The online-scripts public key inside the ISO must be the key the published index is signed with,
+# or every stick made from this ISO refuses the online scripts.
+unsquashfs -o $((lba * 2048)) -cat "$ISO" etc/rescue/online-scripts.pub >"$T/iso.pub" 2>/dev/null && [ -s "$T/iso.pub" ] ||
+  fail "could not read /etc/rescue/online-scripts.pub from the ISO"
+R="$(cd "$(dirname "$0")/../.." && pwd)"
+if [ -s "$R/scripts/index.txt" ] && [ -s "$R/scripts/index.txt.minisig" ] && command -v minisign >/dev/null; then
+  minisign -Vq -p "$T/iso.pub" -m "$R/scripts/index.txt" -x "$R/scripts/index.txt.minisig" ||
+    fail "scripts/index.txt does not verify with the public key inside the ISO: sticks would refuse the online scripts"
+  pass "online-scripts key present; the repository's index verifies with it"
+else
+  pass "online-scripts key present (index not checked: run from the repository with minisign installed)"
+fi
 
 # 3. Kernel boot to the graphical target
 accel=tcg; [ -w /dev/kvm ] && accel=kvm

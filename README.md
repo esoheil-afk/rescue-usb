@@ -141,6 +141,8 @@ can't boot it. Menus are in English with a US keyboard layout.
 
 **Updating the stick:** download the new ISO from Releases, copy it onto the stick and delete the old
 one. Reports, virus signatures and settings on the stick are kept.
+Sticks made from build-2026.12.12-4 or an older ISO do not check the signature of the online scripts
+(only their SHA256 hashes): download the new ISO to get the signature check.
 
 To keep reports and virus signatures on the stick, create an empty file named `RESCUE-USB.tag` in
 the stick's root, or run [`windows/Prepare-RescueStick.ps1`](windows/README.md), which does it for you.

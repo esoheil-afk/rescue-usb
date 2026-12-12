@@ -29,6 +29,13 @@ jobs:
         with:
           fetch-depth: 0   # tags are needed to work out the version
 
+      - name: Check the online-script signature
+        # The ISO carries the public key, and sticks refuse an unsigned or wrongly signed script index.
+        # So no ISO is built unless scripts/index.txt on this branch verifies against that key.
+        run: |
+          sudo apt-get install -y -qq minisign >/dev/null
+          ./scripts/check-signature.sh
+
       - name: Work out the version
         run: |
           # v1.2.3 tag -> 1.2.3. Monthly or manual build -> <newest v tag>-monthly.<date>, e.g.
@@ -111,6 +118,8 @@ jobs:
             echo '```powershell'
             echo "(Get-FileHash .\\$iso).Hash  # compare with the .sha256 file"
             echo '```'
+            echo
+            echo "**Older sticks:** sticks made from build-2026.12.12-4 or an older ISO do not check the signature of the online scripts (only their SHA256 hashes). Download this ISO to get the signature check."
             if ls "$iso".part* >/dev/null 2>&1; then
               plus=$(ls "$iso".part* | sort | paste -sd+ | sed 's/+/ + /g')
               echo

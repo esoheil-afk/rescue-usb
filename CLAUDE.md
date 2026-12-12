@@ -19,7 +19,7 @@ give Windows commands for PowerShell (not cmd syntax), and put steps in numbered
 | `linux/test/` | QEMU test harnesses (see Testing) |
 | `linux/art/make-wallpaper.py` | Draws the wallpaper (Pillow) |
 | `windows/` | PhoenixPE (WinPE) add-ons: Microsoft Safety Scanner script, BitLocker CLI, `Prepare-RescueStick.ps1` (fills the Ventoy stick) |
-| `scripts/` | Online scripts the stick downloads on demand. Edit `win-*.sh`, run `scripts/make-index.sh`, commit `dist/` + `index.txt` + `index.txt.minisig`. The index is signed with the owner's minisign key, which only the owner has: Claude cannot sign it, so ask the owner to (steps in `scripts/README.md`) |
+| `scripts/` | Online scripts the stick downloads on demand. Edit `win-*.sh`, run `scripts/make-index.sh`, commit `dist/` + `index.txt` + `index.txt.minisig`. The index is signed with the owner's minisign key, which only the owner has: Claude cannot sign it, so ask the owner to (steps in `scripts/README.md`). `scripts/check-signature.sh` must pass: the workflow runs it first and builds nothing otherwise |
 | `docs/screenshots/` | README images, GitHub social preview, logo |
 | `.github/workflows/build-iso.yml` | Builds the ISO on GitHub Actions, publishes a Release. Triggers: Run workflow button, `v*` tags, monthly cron (1st, 06:17 UTC). Pushing to `main` does NOT build. Keeps the 3 newest `build-*` releases and re-enables itself so the schedule survives 60 quiet days |
 | `ROADMAP.md` | Feature ideas and known gaps, in priority order |
@@ -87,7 +87,9 @@ give Windows commands for PowerShell (not cmd syntax), and put steps in numbered
 - `linux/test/boot-test.sh <iso> sb|uefi|bios <outdir> <seconds> [interval]`: boot screenshots only.
 - `linux/test/smoke-test.sh <iso> [minutes]`: pass/fail. El Torito entries, boot files, key programs
   in the squashfs (read in place, nothing mounted), then the ISO's kernel boots in QEMU to the
-  graphical target on a serial console. The workflow runs it (with KVM) before publishing.
+  graphical target on a serial console. It also reads `/etc/rescue/online-scripts.pub` out of the ISO
+  and checks that the repository's `scripts/index.txt` verifies with it. The workflow runs it (with
+  KVM) before publishing.
 - Claude Code cloud sandboxes have no KVM (slow TCG emulation) and block many download hosts
   (go.microsoft.com, database.clamav.net, get.helm.sh, GitHub release assets...). GitHub Actions
   can reach them, so judge `extras` from a real build's `BUILD-NOTES.txt` (in the Release notes),
