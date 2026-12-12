@@ -20,7 +20,7 @@ give Windows commands for PowerShell (not cmd syntax), and put steps in numbered
 | `windows/` | PhoenixPE (WinPE) add-ons: Microsoft Safety Scanner script, BitLocker CLI, `Prepare-RescueStick.ps1` (fills the Ventoy stick) |
 | `scripts/` | Online scripts the stick downloads on demand, hash-checked. Edit `win-*.sh`, run `scripts/make-index.sh`, commit `dist/` + `index.txt` too |
 | `docs/screenshots/` | README images, GitHub social preview, logo |
-| `.github/workflows/build-iso.yml` | Builds the ISO on GitHub Actions, publishes a Release. Triggers: Run workflow button, `v*` tags, monthly cron. Pushing to `main` does NOT build |
+| `.github/workflows/build-iso.yml` | Builds the ISO on GitHub Actions, publishes a Release. Triggers: Run workflow button, `v*` tags, monthly cron (1st, 06:17 UTC). Pushing to `main` does NOT build. Keeps the 3 newest `build-*` releases and re-enables itself so the schedule survives 60 quiet days |
 | `ROADMAP.md` | Feature ideas and known gaps, in priority order |
 
 ## How the pieces fit

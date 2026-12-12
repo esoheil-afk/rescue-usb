@@ -13,7 +13,8 @@ on:
     - cron: "17 6 1 * *"   # monthly rebuild so packages, rules and tools stay current
 
 permissions:
-  contents: write
+  contents: write   # publish releases
+  actions: write    # keep the monthly schedule switched on (see the last step)
 
 concurrency:
   group: build-iso
@@ -89,3 +90,26 @@ jobs:
           } > notes.md
           gh release create "$tag" --title "Rescue Linux $ver" --notes-file notes.md \
             rescue-linux-*.iso* BUILD-NOTES.txt
+
+      - name: Keep only the 3 newest releases
+        if: github.event_name == 'schedule' || inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Monthly builds are about 2 GB each; older ones are replaced by newer packages anyway.
+          # Releases made from v* tags are kept forever.
+          gh release list --limit 100 --json tagName,createdAt \
+            --jq 'map(select(.tagName | startswith("build-"))) | sort_by(.createdAt) | reverse | .[3:] | .[].tagName' |
+          while read -r t; do
+            echo "Removing old release $t"
+            gh release delete "$t" --yes --cleanup-tag
+          done
+
+      - name: Keep the monthly schedule switched on
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # GitHub switches off scheduled workflows in public repositories after 60 days without
+          # commits. Re-enabling the workflow from the workflow itself resets that timer.
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/build-iso.yml/enable" || true
