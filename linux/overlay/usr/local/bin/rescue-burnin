@@ -148,6 +148,7 @@ if [ ${#fails[@]} -gt 0 ]; then verdict=FAIL; elif [ ${#warns[@]} -gt 0 ]; then 
   for x in "${warns[@]}"; do echo "WARN  $x"; done
   for x in "${notes[@]}"; do echo "INFO  $x"; done
   echo
+  echo "Rescue Linux version: $(cat /etc/rescue-version 2>/dev/null)"
   echo "Planned: ${mins} min   Ran: $(( ($(date +%s) - start) / 60 )) min   Stopped early: ${stopped:-no}   Loaded: $parts"
   echo "CPU: $(lscpu | sed -n 's/^Model name: *//p' | head -1), $(nproc) threads"
   echo "CPU temperature: idle $(tshow "$idle_t"), max $(tshow "$max_t")"

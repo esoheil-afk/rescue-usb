@@ -199,6 +199,13 @@ to read.
 **Can I help?** Yes, see [CONTRIBUTING.md](CONTRIBUTING.md). Hardware reports, new online scripts and
 tool suggestions are all welcome.
 
+## Versions
+
+Releases are numbered like **1.0.1** (fixes) and **1.1.0** (new features); see the
+[CHANGELOG](CHANGELOG.md) for what changed. Between versions, the newest one is rebuilt every month
+with updated packages and malware rules (`1.0.1-monthly.2027.01.01`). The version is shown in the
+Toolkit's title bar and in every report, so please include it when you report a problem.
+
 ## Getting help
 
 - **Something doesn't work on your PC:** run the self-test (menu **T**) and open a

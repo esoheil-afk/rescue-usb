@@ -59,6 +59,15 @@ give Windows commands for PowerShell (not cmd syntax), and put steps in numbered
 - Release assets are capped at 2 GiB; the workflow splits a bigger ISO. The ClamAV database is
   left out of the image for that reason; the stick downloads it (menu 2 > Update).
 
+## Releasing a version
+
+- Versions are `vMAJOR.MINOR.PATCH` git tags (fix = PATCH, new tool/feature = MINOR). Add the changes
+  under a new heading in `CHANGELOG.md`, commit, then `git tag v1.0.1 && git push origin v1.0.1`.
+  The tag push builds the ISO and publishes release `v1.0.1`; tagged releases are never pruned.
+- Monthly/manual builds take the newest tag plus `-monthly.<date>` and are released as
+  `build-<version>-<run>` (only the 3 newest are kept). `VERSION` reaches `build.sh` from the
+  workflow and ends up in `/etc/rescue-version`, the menu title, GRUB and all reports.
+
 ## Testing
 
 - `linux/test/vm-selftest.sh <iso> <outdir>`: boots with Secure Boot plus a fake stick, opens

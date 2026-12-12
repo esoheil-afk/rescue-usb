@@ -1,0 +1,25 @@
+# Changelog
+
+Version numbers: **MAJOR.MINOR.PATCH** (for example 1.0.1).
+
+- **PATCH** (1.0.0 → 1.0.1): bug fixes only.
+- **MINOR** (1.0.x → 1.1.0): new tools or features; nothing you rely on changes.
+- **MAJOR** (1.x → 2.0.0): a big change, such as a new Ubuntu base.
+
+Between versions, GitHub rebuilds the newest version every month with updated packages, drivers
+and malware rules. Those builds are named like `1.0.0-monthly.2027.01.01`: same features, newer parts.
+The version is shown in the Rescue Toolkit title bar, the boot menu and every report.
+
+## Unreleased
+
+Waiting for the first real-hardware test before 1.0.0.
+
+## Before 1.0.0 (December 2026)
+
+- Rescue Linux on Ubuntu 26.04 LTS with UEFI Secure Boot and legacy BIOS boot
+- Rescue Toolkit menu: malware scan (ClamAV, YARA, offline autoruns, hash lookup), Windows
+  recovery (BitLocker, password reset, registry, boot repair), Linux recovery, disks and data
+  recovery, hardware tests, network and remote help, Kubernetes tools
+- Self-test report, hash-checked online scripts, Wi-Fi and network drivers built in
+- Burn-in test and benchmarks (CPU, RAM, disk, OpenGL/Vulkan)
+- Monthly automatic rebuild on GitHub Actions

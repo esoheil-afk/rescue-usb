@@ -16,7 +16,7 @@ WORK="${WORK:-$HERE/work}"
 OUT="${OUT:-$HERE/out}"
 CHROOT="$WORK/chroot"
 IMG="$WORK/image"
-VERSION="$(date +%Y.%m.%d)"
+VERSION="${VERSION:-$(date +%Y.%m.%d)}"   # the workflow passes e.g. 1.0.1 or 1.0.1-monthly.2027.01.01
 LABEL="RESCUE_LINUX"
 ISO="$OUT/rescue-linux-$VERSION-amd64.iso"
 

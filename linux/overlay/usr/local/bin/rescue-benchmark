@@ -22,6 +22,7 @@ out() { echo "$*" | tee -a "$rep"; }
 
 clear
 out "Rescue Linux benchmark   $(date '+%Y-%m-%d %H:%M')"
+out "Rescue Linux version: $(cat /etc/rescue-version 2>/dev/null)"
 out "CPU: $(lscpu | sed -n 's/^Model name: *//p' | head -1), $(nproc) threads"
 out "RAM: $(free -h | awk '/^Mem:/{print $2}')    GPU: $(lspci | grep -iE 'vga|3d|display' | sed 's/^[^:]*: //' | head -2 | paste -sd';')"
 out ""

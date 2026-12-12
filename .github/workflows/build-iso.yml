@@ -26,6 +26,21 @@ jobs:
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # tags are needed to work out the version
+
+      - name: Work out the version
+        run: |
+          # v1.2.3 tag -> 1.2.3. Monthly or manual build -> <newest v tag>-monthly.<date>, e.g.
+          # 1.2.3-monthly.2027.01.01 (same features, newer packages). Before the first tag: the date.
+          d=$(date -u +%Y.%m.%d)
+          case "$GITHUB_REF" in
+            refs/tags/v*) v="${GITHUB_REF_NAME#v}" ;;
+            *) last=$(git describe --tags --match 'v[0-9]*' --abbrev=0 2>/dev/null || true)
+               if [ -n "$last" ]; then v="${last#v}-monthly.$d"; else v="$d"; fi ;;
+          esac
+          echo "VERSION=$v" >>"$GITHUB_ENV"
+          echo "Version: $v"
 
       - name: Free disk space on the runner
         run: |
@@ -44,7 +59,7 @@ jobs:
           # release-file limit; the stick downloads it on first use and keeps a copy.
           EXTRAS: "kubectl k9s kubectx stern helm yara_rules netbootxyz"   # rustdesk: downloaded on first use (needs internet anyway)
         run: |
-          sudo --preserve-env=EXTRAS WORK="$RUNNER_TEMP/work" OUT="$GITHUB_WORKSPACE/out" ./linux/build.sh
+          sudo --preserve-env=EXTRAS,VERSION WORK="$RUNNER_TEMP/work" OUT="$GITHUB_WORKSPACE/out" ./linux/build.sh
           ls -l out
 
       - name: Split the ISO if it is over the 2 GiB release-file limit
@@ -73,7 +88,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd out
-          ver=$(ls rescue-linux-*.iso* | head -1 | sed -E 's/rescue-linux-([0-9.]+)-amd64.*/\1/')
+          ver="$VERSION"
           tag="${GITHUB_REF_NAME}"
           case "$GITHUB_REF" in refs/tags/*) ;; *) tag="build-$ver-$GITHUB_RUN_NUMBER" ;; esac
           {
