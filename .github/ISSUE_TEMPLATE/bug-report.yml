@@ -1,0 +1,25 @@
+name: Bug report
+description: Something in Rescue Linux or the Windows add-ons does not work
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what you saw. A photo of the screen helps.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Rescue Linux version
+      placeholder: e.g. 2026.12.11
+  - type: input
+    id: pc
+    attributes:
+      label: PC or laptop model
+  - type: textarea
+    id: selftest
+    attributes:
+      label: Self-test report (if you can)
+      description: Attach selftest.txt from Rescue-Reports on the stick.

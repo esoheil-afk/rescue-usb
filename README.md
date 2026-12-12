@@ -1,14 +1,41 @@
-# Rescue USB
+# Rescue USB: a Linux-based alternative to Hiren's BootCD PE
+
+[![Build Rescue Linux ISO](https://github.com/esoheil-afk/rescue-usb/actions/workflows/build-iso.yml/badge.svg)](https://github.com/esoheil-afk/rescue-usb/actions/workflows/build-iso.yml)
+[![Latest release](https://img.shields.io/github/v/release/esoheil-afk/rescue-usb?label=download)](https://github.com/esoheil-afk/rescue-usb/releases/latest)
 
 ![Rescue Linux desktop](docs/screenshots/social-preview.png)
 
-One Ventoy USB stick that repairs and cleans Windows and Linux PCs while their own system is offline.
-It replaces Hiren's BootCD PE (no release since March 2024) with two images built here.
+**One USB stick to scan, repair and recover Windows and Linux PCs that won't start or can't be
+trusted.** It works like Hiren's BootCD PE: boot the broken PC from the stick, pick a tool from a
+menu, and fix the installed system while it is switched off. The difference is underneath: instead
+of a Windows PE image, it runs a full, current Linux.
 
-| Folder | What it builds | Use it for |
-|---|---|---|
-| [`linux/`](linux/README.md) | **Rescue Linux**: an Ubuntu 26.04 LTS live ISO with a Hiren's-style menu | Malware scanning (ClamAV, YARA, offline startup report, online hash lookup), BitLocker unlock, password reset, Windows and Linux boot repair, backup, disk health, data recovery, networking, kubectl |
-| [`windows/`](windows/README.md) | Add-ons for a **PhoenixPE** (WinPE) build, plus `Prepare-RescueStick.ps1` | Windows-native repair: SFC/DISM, chkdsk, bcdboot, Autoruns, Windows malware scanners |
+- **Light.** The desktop uses about 0.7 GB of RAM after boot (measured in a VM) and the ISO is 1.9 GB.
+  No Windows PE licensing or driver injection to deal with.
+- **Keeps itself up to date.** GitHub rebuilds it on the 1st of every month from Ubuntu 26.04 LTS, so
+  the kernel, drivers, scanners and tools are never years old.
+- **Drivers just work.** The Linux kernel and firmware cover nearly every network card and Wi-Fi chip,
+  so the rescue system gets online on most PCs without hunting for drivers.
+- **Fixes Linux too:** GRUB repair, chroot, LUKS, LVM and RAID, not only Windows.
+- **Open and checkable.** Every tool is open source, the whole build is the script in this
+  repository, and downloaded tools and scripts are checked against known SHA256 hashes.
+
+## What it can do
+
+| Job | Tools |
+|---|---|
+| Malware scan of an offline Windows or Linux | ClamAV, YARA (Neo23x0 signature-base), offline Autoruns-style startup report, hash lookup (VirusTotal, CIRCL), rootkit checks, quarantine to a password-protected archive |
+| Windows recovery | BitLocker unlock with the recovery key, local password reset (chntpw), offline registry editing, UEFI boot repair, copying user files off a dead PC |
+| Linux recovery | chroot into the installed system, GRUB reinstall, fsck, LUKS unlock, RAID assembly, LVM activation |
+| Disks and data | GParted, GNOME Disks, SMART/NVMe health, Clonezilla, ddrescue, TestDisk, PhotoRec, secure erase (nwipe) |
+| Hardware | System report (inxi, lshw), sensors, CPU stress test, RAM test, Memtest86+ at boot |
+| Network and remote help | Wi-Fi, wired and mobile setup; SSH and VNC for remote help; RustDesk, Remmina, nmap, mtr, iperf3, Wireshark |
+| Cloud and Kubernetes | kubectl, k9s, helm, kubectx/kubens, stern, ansible, rclone |
+| Online scripts | Repair scripts downloaded from this repository on demand, SHA256-checked and shown to you before they run ([list](scripts/README.md)) |
+| Self-test | Checks the PC and the stick in one go and saves a report you can attach to a bug report |
+
+Everything sits behind one text menu (the **Rescue Toolkit**) and desktop icons, so you don't need to
+know Linux to use it.
 
 ## Screenshots
 
@@ -16,35 +43,66 @@ It replaces Hiren's BootCD PE (no release since March 2024) with two images buil
 |---|---|---|
 | ![Desktop](docs/screenshots/desktop.png) | ![Toolkit menu](docs/screenshots/toolkit-menu.png) | ![Self-test](docs/screenshots/self-test.png) |
 
-## Online scripts
+## Quick start
 
-[`scripts/`](scripts/README.md) holds repair scripts the stick downloads on demand (Rescue Toolkit
-→ 7 Online tools → Run a script). Each one is checked against the SHA256 in
-[`scripts/index.txt`](scripts/index.txt) and shown to you before it runs, so fixes can be added here
-without rebuilding the ISO.
+1. **Download** the ISO from [Releases](https://github.com/esoheil-afk/rescue-usb/releases/latest) and
+   check it against its `.sha256` file.
+2. **Install [Ventoy](https://www.ventoy.net)** on a USB stick (16 GB or more) and copy the ISO onto it.
+   Optionally, add a Windows PE image and the ESET SysRescue ISO for a second opinion.
+3. **Boot** the PC from the stick (usually F12, F11, F8 or Esc at power-on) and pick
+   `rescue-linux-...iso`. Secure Boot can stay on.
+4. The **Rescue Toolkit** opens by itself. Start with **T Self-test** to see what works on that PC.
 
-## Roadmap
+To keep reports and virus signatures on the stick, create an empty file named `RESCUE-USB.tag` in
+the stick's root, or run [`windows/Prepare-RescueStick.ps1`](windows/README.md), which does it for you.
 
-Planned tools and features are in [`ROADMAP.md`](ROADMAP.md).
+## Compared with Hiren's BootCD PE
 
-## Get the ISO
+Hiren's BootCD PE is excellent, and this project borrows its idea. Pick whichever suits the job:
+one stick can hold both.
 
-Download it from **Releases**. GitHub Actions builds it with
-[`.github/workflows/build-iso.yml`](.github/workflows/build-iso.yml) on the 1st of each month, on
-every `v*` tag, and when you run the workflow by hand (Actions → Build Rescue Linux ISO → Run workflow).
-Check the download against its `.sha256` file.
+| | Hiren's BootCD PE | Rescue Linux |
+|---|---|---|
+| Base | Windows 11 PE | Ubuntu 26.04 LTS |
+| Updates | Occasional releases (the last in 2024) | Automatic monthly rebuild |
+| Network drivers | Windows PE driver set | Linux kernel and linux-firmware |
+| Windows-only tools (SFC, DISM, chkdsk) | Yes | No: use a Windows PE image from the same stick ([`windows/`](windows/README.md)) |
+| Repairs Linux installs | Limited | Yes |
+| Kubernetes and cloud CLIs | No | Yes |
+| Build | Free download; build not public | Open build script, rebuild it yourself |
 
-To build it yourself on Ubuntu/Debian: `sudo ./linux/build.sh` (see [linux/README.md](linux/README.md)).
+## Project status
 
-## Fill the stick
+Early and actively tested. It boots in UEFI with Secure Boot and in legacy BIOS, and runs on a real
+laptop (Wi-Fi included). Some tools have only been checked in a VM so far:
+[ROADMAP.md](ROADMAP.md) lists what is verified, what isn't, and what comes next. Reports from
+real hardware help most: run the self-test and attach `selftest.txt` to an
+[issue](https://github.com/esoheil-afk/rescue-usb/issues/new/choose).
 
-1. Install [Ventoy](https://www.ventoy.net) on a 32 GB+ USB stick.
-2. On Windows: `windows\Prepare-RescueStick.ps1 -Drive E: -LinuxIso <rescue-linux ISO> -PhoenixIso <PhoenixPE ISO> -EsetIso <ESET SysRescue ISO>`
-3. Boot a PC from the stick and pick an image from the Ventoy menu.
+**Be careful:** some tools change or erase disks (partitioning, password reset, secure erase).
+Each of them asks first, but back up anything important before repairing a disk.
 
-## Status
+## Repository
 
-- Rescue Linux boots in a VM in UEFI with Secure Boot and in BIOS mode. It hasn't been tested on real hardware yet.
-- The Windows add-ons have not run in PEBakery yet.
+| Path | What |
+|---|---|
+| [`linux/`](linux/README.md) | The Rescue Linux ISO build (`sudo ./linux/build.sh` on Ubuntu/Debian) |
+| [`windows/`](windows/README.md) | Add-ons for a PhoenixPE (Windows PE) build, and the stick preparation script |
+| [`scripts/`](scripts/README.md) | Online repair scripts and their hash index |
+| [`.github/workflows/build-iso.yml`](.github/workflows/build-iso.yml) | The monthly build and release |
+| [`ROADMAP.md`](ROADMAP.md) | Planned tools and features |
 
-Both READMEs list what is tested and what isn't.
+## FAQ
+
+**Is it safe to run scripts from the internet?** The stick only lists scripts from this repository
+(or sources you add yourself). It refuses any script whose SHA256 differs from the index, shows you
+the script, and asks before running it.
+
+**Does it work on Macs?** Apple Silicon Macs can't boot it. Intel Macs may; that hasn't been tested.
+
+**How was it made?** It was designed and tested with [Claude Code](https://claude.com/claude-code),
+Anthropic's AI coding tool, and is tried on real hardware by its maintainer. All of the code is here
+to read.
+
+**Can I help?** Yes, see [CONTRIBUTING.md](CONTRIBUTING.md). Hardware reports, new online scripts and
+tool suggestions are all welcome.

@@ -1,0 +1,39 @@
+name: Hardware report
+description: Tell us how Rescue Linux ran on your PC (works or not)
+labels: [hardware-report]
+body:
+  - type: input
+    id: pc
+    attributes:
+      label: PC or laptop model
+      placeholder: e.g. Dell Latitude 5440
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Rescue Linux version
+      description: Shown at the top of the Rescue Toolkit menu
+      placeholder: e.g. 2026.12.11
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Overall
+      options:
+        - Everything I tried worked
+        - Mostly worked, some problems
+        - Did not boot or was unusable
+    validations:
+      required: true
+  - type: textarea
+    id: selftest
+    attributes:
+      label: Self-test report
+      description: Run "T Self-test" and attach selftest.txt (drag the file here), or paste its SUMMARY section.
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: What you tried, what went wrong. Photos of the screen are welcome.

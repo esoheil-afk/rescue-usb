@@ -1,0 +1,11 @@
+name: Feature or tool request
+description: A tool, script or feature you would like on the stick
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like?
+      description: The tool or feature, and the repair job it helps with. Mention what you use on Hiren's or Windows today, if anything.
+    validations:
+      required: true
