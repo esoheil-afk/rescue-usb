@@ -1,0 +1,52 @@
+# Roadmap
+
+Ideas for making Rescue USB more useful, roughly in priority order. Tick items off as they land and
+note how they were tested. Suggestions welcome as GitHub Issues.
+
+## 1. Verify what exists (real hardware first)
+
+- [ ] Self-test report from the owner's laptop on the 2026.12.11+ image; fix what it flags
+- [ ] Falkon opens from the menu and the desktop icon on real hardware
+- [ ] ClamAV: menu 2 > Update downloads signatures and saves them to the stick; a scan finds EICAR
+- [ ] `rescue-get-extras` with real internet (k9s, helm, kubectx, stern, RustDesk, netboot.xyz)
+- [ ] BitLocker unlock with a recovery key; password reset with chntpw on a test Windows
+- [ ] Online scripts (`scripts/win-*.sh`) on a test Windows disk
+- [ ] `Prepare-RescueStick.ps1` on a real stick; PhoenixPE add-ons in PEBakery
+
+## 2. Well-known utilities to add (Ubuntu packages unless noted)
+
+People reach for these by name; each is a one-line change to `linux/config/packages.list` plus a
+menu entry or desktop icon where it helps.
+
+| Tool | Why | Source |
+|---|---|---|
+| Firefox | The browser everyone knows; Falkon is lighter but less familiar | Mozilla's APT repo (`packages.mozilla.org`), not the snap |
+| BleachBit | Cleanup of caches and temp files, familiar to CCleaner users | `bleachbit` |
+| FSearch | Instant file-name search, like "Everything" on Windows | `fsearch` |
+| speedtest-cli | Quick internet speed check | `speedtest-cli` |
+| FreeRDP | Command-line RDP client (Remmina with RDP is already in) | `freerdp3-x11` |
+| Flameshot | Annotated screenshots to send back with problem reports | `flameshot` |
+| Boot-Repair | One-click GRUB/Linux boot repair GUI | Launchpad PPA `yannubuntu/boot-repair` (extras.sh) |
+| VeraCrypt | Open VeraCrypt/TrueCrypt volumes | veracrypt.fr .deb, signature-checked (extras.sh) |
+| Rescuezilla | Point-and-click disk imaging (Clonezilla compatible) | GitHub release .deb (extras.sh) |
+
+Already included and worth advertising in the menus: nmap, mtr, iperf3, Wireshark, tcpdump,
+Remmina (RDP/VNC), GParted, GNOME Disks, GSmartControl, TestDisk/PhotoRec, ddrescue, Clonezilla,
+qdirstat, KeePassXC, HardInfo2, CPU-X, stress-ng, Memtest86+.
+
+## 3. Online scripts to write (`scripts/`, no ISO rebuild needed)
+
+- [ ] `win-product-key`: show the Windows product key from the firmware (MSDM table) and the registry
+- [ ] `win-driver-export`: copy third-party drivers from the offline DriverStore to the stick
+- [ ] `win-safe-mode`: make the next Windows boot go into Safe Mode (offline BCD edit)
+- [ ] `win-disable-startup-item`: turn off one entry from the `rescue-winautoruns` report
+- [ ] `win-hosts-reset`: restore a clean Windows `hosts` file (malware often redirects sites there)
+- [ ] `linux-reset-password`: reset a user's password on an installed Linux (chroot)
+
+## 4. Bigger features
+
+- [ ] Ventoy persistence file, so Wi-Fi passwords and settings survive a reboot
+- [ ] Graphical launcher (yad) alongside the text menu, for people who prefer clicking
+- [ ] "Send report" button: upload the self-test report as a GitHub Issue (needs a token; opt-in)
+- [ ] Keyboard layout and language picker at boot
+- [ ] Smaller "lite" ISO without Kubernetes and forensics tools, for 4 GB sticks

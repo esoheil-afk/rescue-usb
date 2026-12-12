@@ -1,0 +1,89 @@
+# CLAUDE.md: briefing for working on this repository
+
+Rescue USB is a Ventoy stick that repairs and cleans Windows and Linux PCs while their own OS is
+offline: a Hiren's BootCD PE replacement. The owner uses it hands-on and reports back with photos
+of the screen and self-test reports. They are not a Linux developer: explain in plain language,
+give Windows commands for PowerShell (not cmd syntax), and put steps in numbered lists.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `linux/` | **Rescue Linux** ISO: Ubuntu 26.04 LTS (resolute) live image, XFCE, casper boot |
+| `linux/build.sh` | Builder. Stages: `bootstrap packages extras overlay squash iso`; each can be rerun alone (`sudo ./build.sh overlay squash iso`). Env: `WORK`, `OUT`, `MIRROR`, `EXTRAS` |
+| `linux/config/packages.list` | Ubuntu packages. Missing names are skipped and listed in `BUILD-NOTES.txt` |
+| `linux/config/extras.sh` | Non-archive tools (kubectl k9s kubectx stern helm rustdesk yara_rules netbootxyz clamav_db). Runs at build time and on the stick as `rescue-get-extras` |
+| `linux/config/grub.cfg`, `grub-bios-stub.cfg` | Boot menu. UEFI uses Ubuntu's signed shim+GRUB (Secure Boot works); BIOS uses a grub-mkstandalone core image |
+| `linux/overlay/` | Files copied over the image: `usr/local/bin/rescue*` tools, `usr/local/lib/rescue/common.sh` helpers, desktop files, conky panel, NetworkManager/xfconf overrides |
+| `linux/test/` | QEMU test harnesses (see Testing) |
+| `linux/art/make-wallpaper.py` | Draws the wallpaper (Pillow) |
+| `windows/` | PhoenixPE (WinPE) add-ons: Microsoft Safety Scanner script, BitLocker CLI, `Prepare-RescueStick.ps1` (fills the Ventoy stick) |
+| `scripts/` | Online scripts the stick downloads on demand, hash-checked. Edit `win-*.sh`, run `scripts/make-index.sh`, commit `dist/` + `index.txt` too |
+| `docs/screenshots/` | README images, GitHub social preview, logo |
+| `.github/workflows/build-iso.yml` | Builds the ISO on GitHub Actions, publishes a Release. Triggers: Run workflow button, `v*` tags, monthly cron. Pushing to `main` does NOT build |
+| `ROADMAP.md` | Feature ideas and known gaps, in priority order |
+
+## How the pieces fit
+
+- `rescue` is the whiptail main menu (the "Rescue Toolkit"); every entry is also a standalone
+  `rescue-*` command. The toolkit opens at login via `session-setup.sh` (XDG autostart).
+- The stick is found by the marker file `RESCUE-USB.tag` in its root (`report_dir` in `common.sh`).
+  Reports go to `<stick>/Rescue-Reports/<date>-<host>/`, else `/var/tmp/rescue-reports`.
+- `rescue-selftest` checks everything and writes `selftest.txt`: ask the owner for it first when
+  something misbehaves on their hardware. It scrubs serials, MACs and SSIDs.
+- Online scripts: `rescue-online` reads sources from `<stick>/online-sources.conf`, else
+  `/etc/rescue/online-sources.conf` (points at this repo's `scripts/index.txt`). Scripts must match
+  the SHA256 in the index, are shown to the user, and run as root only after confirmation.
+
+## Rules and gotchas learned the hard way
+
+- **Graphical programs from the text menu:** start them with `gui <cmd>` (as the desktop user) or
+  `gui_root <cmd>` from `common.sh`, never `cmd &`. Their output otherwise prints over the whiptail
+  menu, and `sudo -u` alone loses the session bus.
+- **whiptail menu items** must fit the box: keep `tag + description` under about 62 characters for a
+  78-wide menu, or whiptail draws the list outside its frame. Use the `wt` wrapper in `rescue`
+  (clears the screen first).
+- **NetworkManager:** Ubuntu's `/usr/lib/NetworkManager/conf.d/10-globally-managed-devices.conf`
+  leaves wired Ethernet unmanaged; the overlay shadows it with an empty file. Keep that.
+- **Session bus** needs `dbus-user-session` (without it there is no `/run/user/<uid>/bus`).
+- **xfdesktop's default wallpaper** path is `/usr/share/xfce4/backdrops/xubuntu-wallpaper.png`; the
+  overlay symlinks it to ours. Desktop icons are marked trusted by `gio set ... metadata::xfce-exe-checksum`.
+- **NTFS:** mount read-only unless writing is the point (`mount_part dev ro`). Fast Startup or
+  hibernation makes NTFS read-only; `scripts/win-fast-startup-off.sh` clears it (with consent).
+- **Ventoy** may hold the stick's data partition; `report_dir` also tries `/dev/mapper` devices.
+- **Package checks under `pipefail`:** do not use `cmd | grep -q` (SIGPIPE makes it fail). Capture to
+  a variable and test with `[[ =~ ]]`, as `build.sh` does.
+- **Shell scripts:** `bash -n` and `shellcheck -S warning` before committing.
+- Release assets are capped at 2 GiB; the workflow splits a bigger ISO. The ClamAV database is
+  left out of the image for that reason; the stick downloads it (menu 2 > Update).
+
+## Testing
+
+- `linux/test/vm-selftest.sh <iso> <outdir>`: boots with Secure Boot plus a fake stick, opens
+  Falkon from the menu, runs the self-test, and pulls `Rescue-Reports` off the stick image. Read the
+  screenshots in `<outdir>`. About 25 minutes without KVM.
+- `linux/test/boot-test.sh <iso> sb|uefi|bios <outdir> <seconds> [interval]`: boot screenshots only.
+- Claude Code cloud sandboxes have no KVM (slow TCG emulation) and block many download hosts
+  (go.microsoft.com, database.clamav.net, get.helm.sh, GitHub release assets...). GitHub Actions
+  can reach them, so judge `extras` from a real build's `BUILD-NOTES.txt` (in the Release notes),
+  not from a sandbox build.
+- QtWebEngine (Falkon) does not show a window within 5 minutes under TCG; that is not proof of a bug.
+
+## Verified vs not yet verified (update this list)
+
+Verified in QEMU: UEFI Secure Boot and BIOS boot, desktop/icons/conky/wallpaper, wired DHCP,
+session bus, self-test writing to a FAT stick, YARA rules compile and catch EICAR, winautoruns on a
+fake tree, rescue-detect on an NTFS image, script index download + hash check.
+Verified by the owner on a real laptop (Dec 2026): boots, Wi-Fi driver works, menu runs.
+
+Not yet verified anywhere: Falkon window on real hardware after the D-Bus fix, ClamAV update and
+scanning, `rescue-get-extras` on real internet, BitLocker unlock, chntpw password reset, registry
+hive parsing on a real Windows, `win-*` online scripts on a real Windows disk, rescue-winboot,
+rescue-chroot, Prepare-RescueStick.ps1, the PhoenixPE add-ons in PEBakery.
+
+## Working with the owner
+
+- Commits: plain, descriptive messages. GitHub `esoheil-afk/rescue-usb` is public.
+- Large files cannot be sent in chat above about 400 MiB: point the owner at GitHub Releases
+  instead of splitting ISOs by hand.
+- Never put the owner's personal details (name, email) in commits, issues or files.

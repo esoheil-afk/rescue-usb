@@ -23,6 +23,10 @@ It replaces Hiren's BootCD PE (no release since March 2024) with two images buil
 [`scripts/index.txt`](scripts/index.txt) and shown to you before it runs, so fixes can be added here
 without rebuilding the ISO.
 
+## Roadmap
+
+Planned tools and features are in [`ROADMAP.md`](ROADMAP.md).
+
 ## Get the ISO
 
 Download it from **Releases**. GitHub Actions builds it with
