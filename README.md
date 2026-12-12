@@ -37,6 +37,29 @@ of a Windows PE image, it runs a full, current Linux.
 Everything sits behind one text menu (the **Rescue Toolkit**) and desktop icons, so you don't need to
 know Linux to use it.
 
+### Familiar jobs, free tools
+
+If you know the Windows tools, here is what does the same job on the stick. All free, no file-size
+caps, and all of them work on NTFS. **[Full list of 100+ tools →](docs/TOOLS.md)**
+
+| You'd normally use | On the stick |
+|---|---|
+| Recuva, Disk Drill (undelete) | **TestDisk** undelete and **ntfsundelete**: deleted files with their names and % recoverable |
+| PhotoRec, Recoverit (formatted drives, memory cards) | **PhotoRec**: 300+ file types, no limits |
+| DiskGenius (lost partitions) | **TestDisk** |
+| Data Rescue, HDDSuperClone (failing drive) | **ddrescue** + ddrescueview |
+| Macrium Reflect, Acronis (imaging) | **Clonezilla**, partclone |
+| MiniTool Partition Wizard | **GParted** |
+| CrystalDiskInfo | **GSmartControl**, smartctl, nvme-cli |
+| WinDirStat, TreeSize | **qdirstat** |
+| Autoruns | **rescue-winautoruns** (offline, suspicious entries flagged) |
+| NTPWEdit, Lazesoft password reset | **chntpw** |
+| HWiNFO, CPU-Z, HWMonitor | **HardInfo2**, CPU-X, lm-sensors |
+| MemTest86 | **Memtest86+** at boot, memtester |
+| TeamViewer, AnyDesk | **RustDesk**, VNC, SSH |
+| Advanced IP Scanner, WinMTR | **nmap**, **mtr** |
+| DBAN | **nwipe** |
+
 ## Screenshots
 
 | Desktop | Rescue Toolkit menu | Self-test |
@@ -90,6 +113,7 @@ Each of them asks first, but back up anything important before repairing a disk.
 | [`windows/`](windows/README.md) | Add-ons for a PhoenixPE (Windows PE) build, and the stick preparation script |
 | [`scripts/`](scripts/README.md) | Online repair scripts and their hash index |
 | [`.github/workflows/build-iso.yml`](.github/workflows/build-iso.yml) | The monthly build and release |
+| [`docs/TOOLS.md`](docs/TOOLS.md) | Every tool on the stick, with its Windows equivalent |
 | [`ROADMAP.md`](ROADMAP.md) | Planned tools and features |
 
 ## FAQ
