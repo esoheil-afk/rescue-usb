@@ -116,11 +116,11 @@ For SFC, DISM and chkdsk, boot the Windows PE image from the same stick ([window
 ## Cloud and Kubernetes
 
 kubectl ★, k9s, helm, kubectx/kubens, stern, ansible, rclone, git, jq.
-(The non-Ubuntu ones are downloaded at build time, or later with `rescue-get-extras`.)
+(The non-Ubuntu ones, and Notepad Next, are downloaded at build time, or later with `rescue-get-extras`.)
 
 ## Everyday tools
 
-7-Zip, unar, xarchiver (archives) · KeePassXC (passwords) · Mousepad, **Geany** (like Notepad++), vim, nano (text) ·
+7-Zip, unar, xarchiver (archives) · KeePassXC (passwords) · ★ **Notepad Next** (a rebuild of Notepad++, opens text files by default), Mousepad, **Geany**, vim, nano (text) ·
 ★ **FSearch** (instant file search, like Everything) · **Meld** (compare files and folders, like WinMerge) ·
 **GHex** (hex editor, like HxD) · **GNOME Firmware** (firmware updates) · iotop (disk activity) ·
 Midnight Commander (two-pane file manager, like Total Commander) · htop, btop, Task Manager ·

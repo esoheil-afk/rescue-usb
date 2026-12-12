@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Notepad Next
+GenericName=Text Editor
+Comment=Text and code editor like Notepad++: tabs, syntax colours, regex search and replace, macros
+Icon=notepadnext
+Exec=notepadnext %F
+Terminal=false
+MimeType=text/plain;text/x-log;text/xml;text/html;text/css;text/csv;text/markdown;application/json;application/xml;application/x-shellscript;text/x-python;text/x-csrc;text/x-chdr;text/x-c++src;application/x-desktop;text/x-ini;
+Categories=Utility;TextEditor;Development;X-Rescue;
+Keywords=notepad++;notepad;editor;text;code;
+StartupNotify=true

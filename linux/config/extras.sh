@@ -24,7 +24,9 @@ gh_latest() { $C -o /dev/null -w '%{url_effective}' "https://github.com/$1/relea
 # checksum file. It proves the download is the file the project uploaded, not that the upload was
 # genuine. Prints nothing if GitHub has no digest for it.
 gh_digest() {
-  $C -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/$1/releases/tags/$2" 2>/dev/null |
+  # A token (GitHub Actions passes its own) avoids the 60-requests-per-hour limit for anonymous calls.
+  local auth=(); [ -n "${GITHUB_TOKEN:-}" ] && auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
+  $C -H 'Accept: application/vnd.github+json' "${auth[@]}" "https://api.github.com/repos/$1/releases/tags/$2" 2>/dev/null |
     python3 -c 'import json,sys
 try: rel = json.load(sys.stdin)
 except ValueError: sys.exit(1)
@@ -94,6 +96,41 @@ get_rustdesk() {
   ok rustdesk "$v (sha256 checked: GitHub asset digest; RustDesk publishes no checksums)"
 }
 
+get_notepadnext() {
+  # Notepad Next: a free rebuild of Notepad++ for Linux (same Scintilla editing engine, same layout).
+  # Published as an AppImage only; unpacked here so it runs without FUSE.
+  local v url
+  v="$(gh_latest dail8859/NotepadNext)" || return 1
+  url="$($C "https://github.com/dail8859/NotepadNext/releases/expanded_assets/$v" |
+         grep -oE "/dail8859/NotepadNext/releases/download/$v/[^\"]+\.AppImage" | grep -viE 'arm|aarch64' | head -1)"
+  [ -n "$url" ] || return 1
+  $C -o "$TMP/nn.AppImage" "https://github.com$url" || return 1
+  # Notepad Next publishes no checksum file; GitHub's own digest of the release file is the check.
+  check_sum "$TMP/nn.AppImage" "$(gh_digest dail8859/NotepadNext "$v" "${url##*/}")" ||
+    { echo "notepadnext: ${url##*/} does not match its GitHub digest"; return 1; }
+  chmod +x "$TMP/nn.AppImage"
+  (cd "$TMP" && ./nn.AppImage --appimage-extract >/dev/null 2>&1) || return 1
+  [ -x "$TMP/squashfs-root/AppRun" ] || return 1
+  rm -rf "$DEST/notepadnext"; mv "$TMP/squashfs-root" "$DEST/notepadnext"
+  chmod -R a+rX "$DEST/notepadnext"
+  cp -L "$DEST/notepadnext/.DirIcon" /usr/share/pixmaps/notepadnext.png 2>/dev/null
+  ok notepadnext "$v ($(du -sh "$DEST/notepadnext" | cut -f1) unpacked; sha256 checked: GitHub asset digest)"
+}
+
+get_brave() {
+  # Brave browser, from Brave's own signed APT repository (about 120 MB). Never in the ISO (too big
+  # for the 2 GiB release limit): menu 7 installs it into RAM on first use.
+  command -v apt-get >/dev/null || return 1
+  local k=/usr/share/keyrings/brave-browser-archive-keyring.gpg
+  $C -o "$TMP/brave.gpg" https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg || return 1
+  install -m644 "$TMP/brave.gpg" "$k"
+  echo "deb [arch=amd64 signed-by=$k] https://brave-browser-apt-release.s3.brave.com/ stable main" \
+    >/etc/apt/sources.list.d/brave-browser-release.list
+  apt-get update -qq >/dev/null 2>&1 || return 1
+  DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends brave-browser >/dev/null || return 1
+  ok brave "$(dpkg-query -W -f '${Version}' brave-browser) (signed APT repository)"
+}
+
 get_yara_rules() {
   # Florian Roth's signature-base: YARA rules for malware, webshells and hack tools (Detection Rule License 1.1).
   rm -rf "$TMP/sb"
@@ -141,7 +178,8 @@ get_clamav_db() {
   ok clamav_db "$(sigtool --info /var/lib/clamav/daily.c[lv]d 2>/dev/null | awk '/^Build time/{print $3,$4,$5}')"
 }
 
-ITEMS="${*:-kubectl k9s kubectx stern helm rustdesk yara_rules netbootxyz clamav_db}"
+# brave is left out of the default list: it is large and only installed when asked for (menu 7).
+ITEMS="${*:-kubectl k9s kubectx stern helm rustdesk notepadnext yara_rules netbootxyz clamav_db}"
 for i in $ITEMS; do
   echo "--- $i"
   "get_$i" || fail "$i" "download or checksum failed"

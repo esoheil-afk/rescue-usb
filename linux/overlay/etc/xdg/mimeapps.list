@@ -1,0 +1,12 @@
+# Open text files in Notepad Next (the Notepad++ look-alike); Mousepad and Geany stay in "Open With".
+[Default Applications]
+text/plain=notepadnext.desktop;org.xfce.mousepad.desktop;
+text/x-log=notepadnext.desktop;
+text/xml=notepadnext.desktop;
+text/csv=notepadnext.desktop;
+text/markdown=notepadnext.desktop;
+application/json=notepadnext.desktop;
+application/xml=notepadnext.desktop;
+application/x-shellscript=notepadnext.desktop;
+text/x-python=notepadnext.desktop;
+text/x-ini=notepadnext.desktop;

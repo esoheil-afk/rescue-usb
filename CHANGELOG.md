@@ -19,6 +19,9 @@ Tools to match Hiren's BootCD PE v2.0.0 (see [docs/HIRENS-COMPARISON.md](docs/HI
 - Disks menu: read-only surface scan (like Victoria / HDDScan), FSearch file finder (like Everything)
 - Hardware menu: monitor test (dead pixels, bleed) and keyboard test (like AquaKeyTest)
 - Network menu: network device scan (netdiscover) and internet speed test
+- Notepad Next, a free rebuild of Notepad++ for Linux: desktop icon, Rescue Toolkit entry E, and the
+  default app for text files. It offers to download itself if a build could not include it.
+- Brave browser as an optional download (menu 7), installed from Brave's signed repository on first use
 - New programs: PuTTY, GHex, Geany, Meld, Zenmap, GNOME Firmware, gpart, iotop, evtest
 
 Safety fixes from a code review:

@@ -127,6 +127,7 @@ for c in clamscan freshclam yara yarac chntpw dislocker cryptsetup hivexget hive
          mdadm lvm zfs ncdu kubectl k9s helm kubectx kubens stern rustdesk conky; do
   command -v "$c" >/dev/null || missing+=("$c")
 done
+[ -x /opt/rescue-extras/notepadnext/AppRun ] || missing+=(notepadnext)
 if [ ${#missing[@]} -eq 0 ]; then result PASS tools "All tools present"
 else result WARN tools "Missing: ${missing[*]}"; fi
 for m in hivex yara pefile; do python3 -c "import $m" 2>/dev/null || result FAIL tools "Python module $m does not load"; done

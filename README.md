@@ -62,9 +62,10 @@ stick without knowing Linux.** As far as we know, no other free rescue stick put
 | Linux recovery | chroot into the installed system, GRUB reinstall, fsck, LUKS unlock, RAID assembly, LVM activation |
 | Disks and data | GParted (resize and extend partitions, including Windows C:), GNOME Disks, SMART/NVMe health, Clonezilla, ddrescue, TestDisk, PhotoRec, secure erase (nwipe) |
 | Hardware | Burn-in test (CPU + RAM + GPU, PASS/FAIL report), benchmarks (CPU, RAM, disk, OpenGL/Vulkan), disk surface scan, monitor and keyboard tests, sensors, system report, Memtest86+ at boot |
-| Network and remote help | Wi-Fi, wired and mobile setup; SSH and VNC for remote help; RustDesk, Remmina, nmap, mtr, iperf3, Wireshark |
+| Network and remote help | Wi-Fi, wired and mobile setup; SSH and VNC for remote help; RustDesk, Remmina, nmap, mtr, iperf3, Wireshark; Falkon browser, Brave on demand |
 | Cloud and Kubernetes | kubectl, k9s, helm, kubectx/kubens, stern, ansible, rclone |
 | Online scripts | Repair scripts downloaded from this repository on demand, SHA256-checked and shown to you before they run ([list](scripts/README.md)) |
+| Text and code editing | **Notepad Next**, a free rebuild of Notepad++ with its look, tabs, syntax colours, regex search and replace, macros and encodings; Geany, Mousepad, Meld (compare), GHex (hex) |
 | Self-test | Checks the PC and the stick in one go and saves a report you can attach to a bug report |
 
 Everything sits behind one text menu (the **Rescue Toolkit**) and desktop icons, so you don't need to
@@ -91,11 +92,26 @@ caps, and all of them work on NTFS. **[Full list of 100+ tools →](docs/TOOLS.m
 | Victoria, HDDScan | **Surface scan** (read-only, slow and bad areas) |
 | Everything | **FSearch** |
 | ShowKeyPlus, BlueScreenView, Driver Backup | **Product key**, **Blue screen history**, **Driver backup** (menu 3) |
-| Notepad++, WinMerge, HxD, PuTTY | **Geany**, **Meld**, **GHex**, **PuTTY** |
+| Notepad++ | **Notepad++ look-alike: Notepad Next** (same Scintilla engine and layout; opens text files by default) |
+| WinMerge, HxD, PuTTY | **Meld**, **GHex**, **PuTTY** |
 | MemTest86 | **Memtest86+** at boot, memtester |
 | TeamViewer, AnyDesk | **RustDesk**, VNC, SSH |
 | Advanced IP Scanner, WinMTR | **nmap**, **mtr** |
 | DBAN | **nwipe** |
+
+### Notepad++ on the stick
+
+Editing `hosts`, a `.reg` export, an `.ini` or a log file on a dead PC is one of the most common
+rescue jobs, and most technicians reach for Notepad++. Notepad++ itself is Windows-only, so the stick
+ships **[Notepad Next](https://github.com/dail8859/NotepadNext)**, a free, open-source rebuild of
+Notepad++ for Linux. It uses the same Scintilla editing engine and the same layout:
+tabs, syntax colours for dozens of languages, find and replace with regular expressions across open
+files, macros, bookmarks, a document map, and conversion between encodings and line endings
+(Windows CRLF / Unix LF).
+
+Open it from the desktop icon, from the Rescue Toolkit (entry **E**), or by double-clicking any text
+file. Notepad++ plugins are Windows-only and do not load. If a build could not download Notepad Next,
+the icon offers to fetch it (needs internet) or opens Geany instead.
 
 ## Screenshots
 

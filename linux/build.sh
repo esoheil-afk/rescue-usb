@@ -95,6 +95,8 @@ stage_extras() {
   if [ -n "${HTTPS_PROXY:-${https_proxy:-}}" ]; then
     penv+=(HTTPS_PROXY="${HTTPS_PROXY:-$https_proxy}" https_proxy="${HTTPS_PROXY:-$https_proxy}")
   fi
+  # GitHub token from the workflow: only for checksum lookups in the GitHub API during the build.
+  [ -n "${GITHUB_TOKEN:-}" ] && penv+=(GITHUB_TOKEN="$GITHUB_TOKEN")
   local ca="${CURL_CA_BUNDLE:-${SSL_CERT_FILE:-}}"
   if [ -n "$ca" ] && [ -f "$ca" ]; then
     cp "$ca" "$CHROOT/tmp/build-ca.crt"

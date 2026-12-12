@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Notepad Next, the Notepad++ look-alike. The image normally ships it (unpacked by rescue-get-extras
+# into /opt/rescue-extras/notepadnext). If the build could not download it, offer to fetch it now,
+# and fall back to Geany when that is not possible.
+app=/opt/rescue-extras/notepadnext/AppRun
+if [ ! -x "$app" ]; then
+  if zenity --question --width 420 --title "Notepad Next" \
+       --text "Notepad Next (the Notepad++ look-alike) is not on this stick yet.\n\nDownload it now? It needs internet and takes about a minute.\n\nNo opens the Geany editor instead." 2>/dev/null; then
+    if [ "$(id -u)" -eq 0 ]; then get=(rescue-get-extras notepadnext); else get=(sudo -n rescue-get-extras notepadnext); fi
+    "${get[@]}" 2>&1 | zenity --progress --pulsate --auto-close --no-cancel --title "Notepad Next" \
+      --text "Downloading Notepad Next..." 2>/dev/null
+    [ -x "$app" ] || zenity --error --title "Notepad Next" \
+      --text "The download did not work. Check the network, then try again.\nOpening Geany instead." 2>/dev/null
+  fi
+  [ -x "$app" ] || exec geany "$@"
+fi
+exec "$app" "$@"

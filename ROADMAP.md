@@ -8,7 +8,7 @@ note how they were tested. Suggestions welcome as GitHub Issues.
 - [ ] Self-test report from the owner's laptop on the 2026.12.11+ image; fix what it flags
 - [ ] Falkon opens from the menu and the desktop icon on real hardware
 - [ ] ClamAV: menu 2 > Update downloads signatures and saves them to the stick; a scan finds EICAR
-- [ ] `rescue-get-extras` with real internet (k9s, helm, kubectx, stern, RustDesk, netboot.xyz)
+- [ ] `rescue-get-extras` with real internet (k9s, helm, kubectx, stern, RustDesk, Notepad Next, netboot.xyz)
 - [ ] BitLocker unlock with a recovery key; password reset with chntpw on a test Windows
 - [ ] Online scripts (`scripts/win-*.sh`) on a test Windows disk
 - [ ] `Prepare-RescueStick.ps1` on a real stick; PhoenixPE add-ons in PEBakery
@@ -74,7 +74,34 @@ on-demand download (proprietary, large, never bundled).
 - Orca screen reader (about 20 MB; Hiren's has NVDA and Narrator)
 - Point-and-click offline registry editor (today: chntpw text mode, hivexregedit)
 - BCD store viewer/editor for the Windows boot menu (like EasyBCD/BOOTICE)
-- VeraCrypt and Firefox as downloads on first use; optional DMDE download (licence forbids bundling)
+- VeraCrypt and Firefox as downloads on first use (Brave done the same way, menu 7); optional DMDE download (licence forbids bundling)
+
+## 2f. Security tools pipeline (proposed Dec 2026)
+
+Already in the image: ClamAV, YARA + signature-base, offline Autoruns report, hash lookup, chkrootkit,
+rkhunter, unhide, lynis, Wireshark, nmap. Next, in priority order:
+
+- [ ] **Windows event log hunting: Hayabusa and/or Chainsaw** (Rust, GitHub releases, extras.sh).
+  Scan the offline PC's `.evtx` logs with Sigma rules: new admin accounts, cleared logs, remote
+  logons, PowerShell abuse, Defender turned off. Answers "was this PC hacked, and when?". `rescue-evtx`
+  wraps it and writes an HTML/CSV timeline to the report folder. About 10-20 MB each.
+- [ ] **Browser and network hijack check** (`rescue-winhijack`, our own script): offline listing of
+  Chrome/Edge/Firefox extensions with their permissions, changed home pages and search engines,
+  the `hosts` file, proxy and DNS settings in the registry, rogue root certificates. The classic
+  "my browser is full of ads" job. Pairs with the planned `win-hosts-reset` script.
+- [ ] **Vulnerable and malicious drivers** (LOLDrivers list, loldrivers.io): hash every driver in
+  `System32\drivers` and flag known-bad ones. Adds a check to `rescue-winautoruns`.
+- [ ] **Loki-RS IOC scanner** (Neo23x0, GitHub release): file-name, hash and YARA IOC scan with the
+  signature-base we already ship, plus a cleaner report than raw YARA output.
+- [ ] **Triage collection** (`rescue-triage`, like KAPE): copy event logs, registry hives, prefetch,
+  scheduled tasks, browser histories and the autoruns report to the stick in one zip, for a
+  second opinion or a professional.
+- [ ] **Ransomware helper**: identify the family from a ransom note and a sample encrypted file's
+  extension, then point to the matching free decryptor on No More Ransom (decryptors themselves
+  are Windows programs: run them from PhoenixPE).
+- [ ] **Second-opinion scanner ISOs** on the Ventoy stick: `Prepare-RescueStick.ps1` offers to
+  download Kaspersky Rescue Disk / ESET SysRescue (free, the user's own download, not bundled).
+- Later: Volatility 3 (memory images), Plaso timelines. Heavy and expert-only.
 
 ## 3. Online scripts to write (`scripts/`, no ISO rebuild needed)
 

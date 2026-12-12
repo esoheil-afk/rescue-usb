@@ -57,9 +57,11 @@ jobs:
         env:
           # The ClamAV database (~250 MB) is left out so the ISO stays under GitHub's 2 GiB
           # release-file limit; the stick downloads it on first use and keeps a copy.
-          EXTRAS: "kubectl k9s kubectx stern helm yara_rules netbootxyz"   # rustdesk: downloaded on first use (needs internet anyway)
+          EXTRAS: "kubectl k9s kubectx stern helm notepadnext yara_rules netbootxyz"   # rustdesk: downloaded on first use (needs internet anyway)
+          # Lets extras.sh look up GitHub's checksums of release files without hitting the anonymous rate limit.
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          sudo --preserve-env=EXTRAS,VERSION WORK="$RUNNER_TEMP/work" OUT="$GITHUB_WORKSPACE/out" ./linux/build.sh
+          sudo --preserve-env=EXTRAS,VERSION,GITHUB_TOKEN WORK="$RUNNER_TEMP/work" OUT="$GITHUB_WORKSPACE/out" ./linux/build.sh
           ls -l out
 
       - name: Smoke test (boot files, key programs, boots to the desktop)
