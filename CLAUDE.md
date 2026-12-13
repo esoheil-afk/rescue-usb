@@ -65,8 +65,9 @@ give Windows commands for PowerShell (not cmd syntax), and put steps in numbered
 - **Package checks under `pipefail`:** do not use `cmd | grep -q` (SIGPIPE makes it fail). Capture to
   a variable and test with `[[ =~ ]]`, as `build.sh` does.
 - **Shell scripts:** `bash -n` and `shellcheck -S warning` before committing.
-- ISO size: 2,084,071,424 bytes in Dec 2026 (with burn-in tools), about 60 MB under the 2 GiB
-  asset cap; the 1.1 packages add about 9 MB of downloads. Check the size before adding large packages.
+- ISO size: 2,128,435,200 bytes on 13 Dec 2026 (build-2026.12.13-6, with Notepad Next, 97 MB
+  unpacked), only about 19 MB under the 2 GiB asset cap. Check the size before adding anything; a
+  bigger ISO gets split into parts the owner has to join.
 - Release assets are capped at 2 GiB; the workflow splits a bigger ISO. The ClamAV database is
   left out of the image for that reason; the stick downloads it (menu 2 > Update).
 
@@ -107,14 +108,19 @@ after the PC; rsync exclusion of odd names and the error code; hivexregedit `--p
 writes (on a built SYSTEM hive) and deleting COMPONENTS root values; minisign sign/verify/tamper
 and the version comparison; Ctrl+C now stops the stress test; Prepare-RescueStick old-ISO warning
 logic (pwsh on Linux); smoke-test.sh on a December ISO (all checks, desktop target in 140 s under TCG).
+Verified in GitHub Actions (build-2026.12.13-6, 13 Dec 2026): the signature check passes with the
+owner's key (3F0FF72711D2CBEF, minisign 0.12 signature verified by 0.11 on the runner and 0.12 as
+in the ISO); smoke test with KVM: all checks, the ISO's key verifies the index, desktop target in 20 s;
+extras checksums: kubectx and stern (checksums.txt), Notepad Next (GitHub digest), netboot.xyz
+(published sums) all OK; YARA rules have no published checksum (recorded); no package missing.
 Verified by the owner on a real laptop (Dec 2026): boots, Wi-Fi driver works, menu runs.
 
 Not yet verified anywhere: XFS/btrfs read-only options and whether ntfs3 replays its log on a
 read-only mount, rescue-winboot ESP choice and space check, rescue-chroot GRUB on LVM/LUKS/RAID (no
 device-mapper in the sandbox), OneDrive placeholder detection on a real NTFS disk, rescue-backup and
 rescue-ddrescue same-disk checks on real disks, the extras checksums (GitHub API and boot.netboot.xyz
-are blocked in the sandbox: read STATUS.txt in a real build), the signed index on a real stick, the
-MSERT signature check in PE, the smoke test in GitHub Actions with KVM, Falkon window on real hardware after the D-Bus fix, ClamAV update and
+are blocked in the sandbox: read STATUS.txt in a real build), the signed index on a real stick ("Index
+signature OK" in menu 7), the MSERT signature check in PE, Falkon window on real hardware after the D-Bus fix, ClamAV update and
 scanning, `rescue-get-extras` on real internet, BitLocker unlock, chntpw password reset, registry
 hive parsing on a real Windows, `win-*` online scripts on a real Windows disk, rescue-winboot,
 rescue-chroot, rescue-burnin and rescue-benchmark (tested only in a chroot without sensors, GPU or disk access), the 1.1 tools rescue-winkey, rescue-bsod, rescue-driverexport, rescue-regbackup, rescue-surfacescan (tested on fake Windows trees, generated crash dumps and an image file; the screen/keyboard test rendered on Xvfb), Prepare-RescueStick.ps1, the PhoenixPE add-ons in PEBakery,
