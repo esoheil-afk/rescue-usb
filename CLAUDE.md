@@ -71,8 +71,9 @@ give Windows commands for PowerShell (not cmd syntax), and put steps in numbered
   `/cdrom/md5sum.txt` after every boot in the background and writes `/run/casper-md5check.json`
   (`fsck.mode=skip` turns it off). The boot entry "Check this stick for errors" masks it and runs
   the same checker on tty2 (`rescue-stickcheck.service`, `rescue.checkstick` on the kernel line).
-- ISO size: 2,128,435,200 bytes on 13 Dec 2026 (build-2026.12.13-6, with Notepad Next, 97 MB
-  unpacked), only about 19 MB under the 2 GiB asset cap. Check the size before adding anything; a
+- ISO size: 1,794,416,640 bytes on 14 Dec 2026 (branch build 49184598150, after the firmware,
+  headers, icon and apt-list trim; Notepad Next kept), about 353 MB under the 2 GiB asset cap.
+  Before the trim: 2,128,435,200 bytes (build-2026.12.13-6). Check the size before adding anything; a
   bigger ISO gets split into parts the owner has to join.
 - **Firmware and kernel are listed part by part** in `packages.list`: `linux-image-generic` (no
   headers) and `linux-firmware-minimal` plus the PC firmware packages, leaving out qualcomm-misc,
@@ -135,6 +136,9 @@ Verified in QEMU (UEFI, round 2): the published ISO remastered with this branch'
 More tools > "Check this stick for errors" boots, runs the check on tty2, names the damaged file,
 saves stickcheck.txt and offers desktop/restart/power off. The published ISO's own md5sum.txt
 matches all 13 listed files (a real build passes).
+Verified in GitHub Actions (branch build 49184598150, 14 Dec 2026): the trimmed image builds with
+no package missing, ISO 1,794,416,640 bytes; smoke test with KVM: boot entries, key programs,
+Wi-Fi/Bluetooth firmware folders, index key, desktop target in 20 s; extras checksums all OK.
 Verified by the owner on a real laptop (Dec 2026): boots, Wi-Fi driver works, menu runs.
 
 Not yet verified anywhere: rescue-whynoboot on a real Windows disk (BitLocker-locked path,
