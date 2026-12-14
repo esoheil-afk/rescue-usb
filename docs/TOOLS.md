@@ -44,6 +44,7 @@ pick a drive, see deleted files with their recovery chances, tick and restore.
 | ★ **chntpw** | Reset or unlock a local Windows account, promote it to administrator | NTPWEdit, Lazesoft Recover My Password |
 | ★ **dislocker** + cryptsetup | Open a **BitLocker** drive with its 48-digit recovery key | manage-bde |
 | ★ **chntpw** registry editor (menu), **hivex** tools, **RegRipper** | Browse and edit the offline Windows registry; RegRipper writes forensic reports | Registry Editor (Load Hive), RegRipper |
+| ★ **Why won't Windows start?** (`rescue-whynoboot`) | One read-only check: BitLocker, boot files, firmware entries, disk health, Fast Startup, stuck updates, blue screens, free space; worst problem first, with the tool that fixes it | Windows Startup Repair (report only) |
 | ★ **rescue-winboot** | Checks and restores Windows UEFI boot files and firmware boot entries | bcdboot, EasyUEFI |
 | **efibootmgr**, **mokutil** | Firmware boot menu and Secure Boot keys | bcdedit /enum firmware |
 | **wimlib** (`wimtools`) | Read and apply Windows `.wim` / `.esd` images | DISM |

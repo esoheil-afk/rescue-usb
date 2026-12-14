@@ -11,6 +11,8 @@ trusted.** It works like Hiren's BootCD PE: boot the broken PC from the stick, p
 menu, and fix the installed system while it is switched off. The difference is underneath: instead
 of a Windows PE image, it runs a full, current Linux.
 
+Free, no ads, no tracking, no paid version.
+
 - **Light.** The desktop uses about 0.7 GB of RAM after boot (measured in a VM) and the ISO is about 2 GB.
   No Windows PE licensing or driver injection to deal with.
 - **Keeps itself up to date.** GitHub rebuilds it on the 1st of every month from Ubuntu 26.04 LTS, so
@@ -91,6 +93,7 @@ caps, and all of them work on NTFS. **[Full list of 100+ tools →](docs/TOOLS.m
 | HWiNFO, CPU-Z, HWMonitor | **HardInfo2**, CPU-X, lm-sensors |
 | Victoria, HDDScan | **Surface scan** (read-only, slow and bad areas) |
 | Everything | **FSearch** |
+| Startup Repair (finding the cause) | **Why won't Windows start?** (menu 3): one read-only check, worst problem first |
 | ShowKeyPlus, BlueScreenView, Driver Backup | **Product key**, **Blue screen history**, **Driver backup** (menu 3) |
 | Notepad++ | **Notepad++ look-alike: Notepad Next** (same Scintilla engine and layout; opens text files by default) |
 | WinMerge, HxD, PuTTY | **Meld**, **GHex**, **PuTTY** |
@@ -155,11 +158,11 @@ does not have to load a whole Windows image before the desktop appears. Pick whi
 
 | | Hiren's BootCD PE | Rescue Linux |
 |---|---|---|
-| Base | Windows 11 PE (v2.0.0, December 2026) | Ubuntu 26.04 LTS |
+| Base | Windows 11 PE (v2.0.0, released 10 December 2026; [changelog](https://www.hirensbootcd.org/changelog/)) | Ubuntu 26.04 LTS |
 | ISO size and memory | 3.86 GB; 4 GB RAM or more | About 2.1 GB; about 0.7 GB RAM in use at the desktop |
 | Updates | New releases from the Hiren's team ([download page](https://www.hirensbootcd.org/download/)) | Rebuilt automatically every month from the latest Ubuntu packages |
 | Startup | Windows PE copies its whole system image into RAM before the desktop appears | Reads from the stick as needed |
-| Network and Wi-Fi drivers | Windows PE driver set; missing ones must be added to the image | Built into the Linux kernel and linux-firmware, updated monthly; phone USB tethering works too |
+| Network and Wi-Fi drivers | Large built-in driver set (storage incl. NVMe, RAID and Intel RST, network, Wi-Fi, graphics, sound); your own drivers go in the CustomDrivers folder on the stick | Built into the Linux kernel and linux-firmware, updated monthly; phone USB tethering works too |
 | Windows-only tools (SFC, DISM, chkdsk) | Yes | No: use a Windows PE image from the same stick ([`windows/`](windows/README.md)) |
 | Repairs Linux installs | Limited | Yes |
 | Kubernetes and cloud CLIs | No | Yes |
@@ -217,9 +220,10 @@ confirmation.
 **Does it work on Macs?** Apple Silicon Macs can't boot it. Intel Macs may; that hasn't been tested.
 
 **It doesn't see the PC's internal disk.** Many new laptops ship with Intel RST / VMD ("RAID On")
-switched on in the BIOS, which hides NVMe disks from Linux (the self-test warns about it). Switching it
-to AHCI fixes that, but Windows may then fail to boot until it is switched back: change it only for
-the rescue session and set it back afterwards, or ask before changing it on someone else's PC.
+switched on in the BIOS, which hides NVMe disks from Linux (the self-test warns about it). It is fine
+to switch it to AHCI (or turn VMD off) for the rescue session, but **switch it back to RAID/VMD before
+booting Windows again**: Windows installed in RAID/VMD mode fails to start in AHCI mode
+(INACCESSIBLE_BOOT_DEVICE). Ask before changing it on someone else's PC.
 
 **Is it updated automatically?** Yes. GitHub rebuilds and publishes a new ISO on the 1st of every
 month with the latest Ubuntu packages, security fixes, tools and malware rules. Online scripts update

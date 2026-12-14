@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Run by rescue-stickcheck.service (boot menu "Check this stick for errors"): compares every file
+# of the booted ISO with its md5sum.txt using casper's checker, then says in plain English what
+# the result means. The normal background check is masked for this boot (systemd.mask=).
+source /usr/local/lib/rescue/common.sh
+json=/run/casper-md5check.json
+chvt 2 2>/dev/null
+clear
+say "Check this stick for errors"
+echo "Every file of the Rescue Linux image is compared with its checksum list (md5sum.txt)."
+echo "This reads the whole image: about 2 minutes on a fast USB 3 stick, up to 15 on USB 2."
+echo "Press Ctrl+C to stop."
+echo
+rm -f "$json"
+if [ -f /cdrom/md5sum.txt ]; then
+  trap 'echo; warn "Stopped."' INT
+  # The checker prints one line per file; show only the bad ones and a dot per 50 good ones.
+  /usr/lib/casper/casper-md5check /cdrom /cdrom/md5sum.txt 2>&1 |
+    awk '/: OK$/ {if (++n % 50 == 0) {printf "."; fflush()} next} {print}'
+  trap - INT
+fi
+echo
+result="$(sed -n 's/.*"result": *"\([a-z]*\)".*/\1/p' "$json" 2>/dev/null | head -1)"
+bad="$(sed -n '/checksum_missmatch/,/\]/{s/^ *"\(.*\)",\{0,1\}$/\1/p}' "$json" 2>/dev/null)"
+case "$result" in
+  pass) msg="RESULT: the stick is fine. Every file matches its checksum." ;;
+  fail) msg="RESULT: $(grep -c . <<<"$bad") file(s) on the stick are damaged:
+$(sed 's/^/  /' <<<"$bad")
+What to do: download the Rescue Linux ISO again, check its SHA256 (the .sha256 file next to
+it on the Releases page), and copy it to the stick again. If the check fails again with a good
+download, the stick itself is failing: use another stick." ;;
+  *) msg="RESULT: the check could not run (stopped, started with 'copy to RAM', or md5sum.txt is
+missing). Start it again from the boot menu: More tools > Check this stick for errors." ;;
+esac
+echo "$msg"
+rep="$(new_report stickcheck.txt 2>/dev/null)" && { printf '%s\n%s\n' "Stick check $(date '+%Y-%m-%d %H:%M'), $(cat /etc/rescue-version 2>/dev/null)" "$msg" >"$rep" 2>/dev/null && echo "Saved: $rep"; }
+echo
+while true; do
+  read -rp "Press Enter to start the desktop, R + Enter to restart, P + Enter to power off: " a
+  case "${a,,}" in
+    r) systemctl reboot; exit 0 ;;
+    p) systemctl poweroff; exit 0 ;;
+    "") chvt 1 2>/dev/null; systemctl --no-block isolate graphical.target; exit 0 ;;
+  esac
+done

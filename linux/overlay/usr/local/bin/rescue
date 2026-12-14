@@ -71,6 +71,7 @@ menu_malware() {
 
 menu_windows() {
   while c=$(wt --title "Windows recovery" --menu "Tools for an installed Windows" 20 78 12 \
+      whynoboot "Why won't Windows start? Read-only check" \
       bitlocker "Unlock a BitLocker drive with the recovery key" \
       password  "Reset or unlock a local Windows account (chntpw)" \
       registry  "Browse/edit the offline registry (chntpw)" \
@@ -86,6 +87,7 @@ menu_windows() {
       bsod) run rescue-bsod ;;
       drivers) run rescue-driverexport ;;
       regbak) run rescue-regbackup ;;
+      whynoboot) run rescue-whynoboot ;;
       bitlocker) run rescue-bitlocker ;;
       password) run rescue-winpass ;;
       registry) run rescue-winpass --registry ;;
@@ -161,7 +163,7 @@ menu_hw() {
       3>&1 1>&2 2>&3); do
     case $c in
       summary) run inxi -Fxxz ;;
-      report) run bash -c 'f=$(source /usr/local/lib/rescue/common.sh; new_report hardware.txt); { inxi -Fxxz; echo; lshw -short; echo; dmidecode; } >"$f" 2>&1; echo "Saved $f"' ;;
+      report) run bash -c 'source /usr/local/lib/rescue/common.sh; f=$(new_report hardware.txt); { inxi -Fxxz; echo; echo "Battery health:"; b=$(battery_health); [ -n "$b" ] || b="-1|no laptop battery"; awk -F"|" "{print \"  \" \$2 (\$1 > 40 ? \" (WORN OUT: over 40% wear)\" : \"\")}" <<<"$b"; echo; lshw -short; echo; dmidecode; } >"$f" 2>&1; echo "Saved $f"' ;;
       sensors) run bash -c 'sensors-detect --auto >/dev/null 2>&1; sensors' ;;
       burnin) run rescue-burnin ;;
       bench) run rescue-benchmark ;;

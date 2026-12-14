@@ -41,7 +41,7 @@ get_kubectl() {
   local v; v="$($C https://dl.k8s.io/release/stable.txt)" || return 1
   $C -o "$TMP/kubectl" "https://dl.k8s.io/release/$v/bin/linux/amd64/kubectl" || return 1
   echo "$($C "https://dl.k8s.io/release/$v/bin/linux/amd64/kubectl.sha256")  $TMP/kubectl" | sha256sum -c --quiet || return 1
-  install -m755 "$TMP/kubectl" "$BIN/kubectl"; ok kubectl "$v"
+  install -m755 "$TMP/kubectl" "$BIN/kubectl"; ok kubectl "$v (sha256 checked: kubectl.sha256 from dl.k8s.io)"
 }
 
 get_k9s() {
@@ -49,7 +49,7 @@ get_k9s() {
   $C -o "$TMP/k9s.tgz" "https://github.com/derailed/k9s/releases/download/$v/k9s_Linux_amd64.tar.gz" || return 1
   $C -o "$TMP/k9s.sums" "https://github.com/derailed/k9s/releases/download/$v/checksums.sha256" || return 1
   (cd "$TMP" && grep ' k9s_Linux_amd64.tar.gz$' k9s.sums | sed 's|k9s_Linux_amd64.tar.gz|k9s.tgz|' | sha256sum -c --quiet) || return 1
-  tar -xzf "$TMP/k9s.tgz" -C "$TMP" k9s && install -m755 "$TMP/k9s" "$BIN/k9s"; ok k9s "$v"
+  tar -xzf "$TMP/k9s.tgz" -C "$TMP" k9s && install -m755 "$TMP/k9s" "$BIN/k9s"; ok k9s "$v (sha256 checked: checksums.sha256)"
 }
 
 get_kubectx() {
@@ -82,7 +82,7 @@ get_helm() {
   local v; v="$(gh_latest helm/helm)" || return 1
   $C -o "$TMP/helm.tgz" "https://get.helm.sh/helm-$v-linux-amd64.tar.gz" || return 1
   echo "$($C "https://get.helm.sh/helm-$v-linux-amd64.tar.gz.sha256sum" | cut -d' ' -f1)  $TMP/helm.tgz" | sha256sum -c --quiet || return 1
-  tar -xzf "$TMP/helm.tgz" -C "$TMP" linux-amd64/helm && install -m755 "$TMP/linux-amd64/helm" "$BIN/helm"; ok helm "$v"
+  tar -xzf "$TMP/helm.tgz" -C "$TMP" linux-amd64/helm && install -m755 "$TMP/linux-amd64/helm" "$BIN/helm"; ok helm "$v (sha256 checked: .sha256sum from get.helm.sh)"
 }
 
 get_rustdesk() {
@@ -92,6 +92,8 @@ get_rustdesk() {
   $C -o "$TMP/rustdesk.deb" "https://github.com/rustdesk/rustdesk/releases/download/$v/$a" || return 1
   # RustDesk publishes no checksum file or signature; GitHub's own digest of the asset is the check.
   check_sum "$TMP/rustdesk.deb" "$(gh_digest rustdesk/rustdesk "$v" "$a")" || { echo "rustdesk: no matching GitHub digest for $a"; return 1; }
+  # The image ships without package lists; fetch them so apt can add RustDesk's dependencies.
+  compgen -G '/var/lib/apt/lists/*_Packages' >/dev/null || apt-get update -qq >/dev/null 2>&1 || true
   DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$TMP/rustdesk.deb" >/dev/null || return 1
   ok rustdesk "$v (sha256 checked: GitHub asset digest; RustDesk publishes no checksums)"
 }

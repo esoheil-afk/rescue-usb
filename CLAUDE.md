@@ -1,7 +1,7 @@
 # CLAUDE.md: briefing for working on this repository
 
 Rescue USB is a Ventoy stick that repairs and cleans Windows and Linux PCs while their own OS is
-offline: a Hiren's BootCD PE replacement. The owner uses it hands-on and reports back with photos
+offline: a Linux alternative to Hiren's BootCD PE. The owner uses it hands-on and reports back with photos
 of the screen and self-test reports. They are not a Linux developer: explain in plain language,
 give Windows commands for PowerShell (not cmd syntax), and put steps in numbered lists.
 
@@ -41,7 +41,9 @@ give Windows commands for PowerShell (not cmd syntax), and put steps in numbered
 - Stick and reports: `stick_dir` (cached in `/run/rescue-stick`) is the stick root; `new_report <file>
   [<Windows or Linux root>]` gives one folder per session, named after the PC. Never use `report_dir/..`.
 - Disks: `base_disks`, `same_disk`, `on_stick` in `common.sh` follow LVM/LUKS/RAID down to the real
-  disks. Any tool that writes must refuse the stick, and warn or refuse when source and target share a disk.
+  disks (`lsblk -r`: without it lsblk draws tree characters into the names). `esp_candidates`,
+  `smart_problems`, `ntfs_state` and `battery_health` are shared by winboot, diskhealth, whynoboot
+  and the self-test: reuse them rather than parse smartctl or sysfs again. Any tool that writes must refuse the stick, and warn or refuse when source and target share a disk.
 
 ## Rules and gotchas learned the hard way
 
@@ -65,9 +67,20 @@ give Windows commands for PowerShell (not cmd syntax), and put steps in numbered
 - **Package checks under `pipefail`:** do not use `cmd | grep -q` (SIGPIPE makes it fail). Capture to
   a variable and test with `[[ =~ ]]`, as `build.sh` does.
 - **Shell scripts:** `bash -n` and `shellcheck -S warning` before committing.
-- ISO size: 2,128,435,200 bytes on 13 Dec 2026 (build-2026.12.13-6, with Notepad Next, 97 MB
-  unpacked), only about 19 MB under the 2 GiB asset cap. Check the size before adding anything; a
+- **casper 26.04 has no `integrity-check` boot option.** `casper-md5check.service` checks
+  `/cdrom/md5sum.txt` after every boot in the background and writes `/run/casper-md5check.json`
+  (`fsck.mode=skip` turns it off). The boot entry "Check this stick for errors" masks it and runs
+  the same checker on tty2 (`rescue-stickcheck.service`, `rescue.checkstick` on the kernel line).
+- ISO size: 1,794,416,640 bytes on 14 Dec 2026 (branch build 49184598150, after the firmware,
+  headers, icon and apt-list trim; Notepad Next kept), about 353 MB under the 2 GiB asset cap.
+  Before the trim: 2,128,435,200 bytes (build-2026.12.13-6). Check the size before adding anything; a
   bigger ISO gets split into parts the owner has to join.
+- **Firmware and kernel are listed part by part** in `packages.list`: `linux-image-generic` (no
+  headers) and `linux-firmware-minimal` plus the PC firmware packages, leaving out qualcomm-misc,
+  mellanox-spectrum and marvell-prestera. Do not put back `linux-generic` or `linux-firmware`: they
+  pull those in again (about 290 MB in the ISO). `must-have.list` and the smoke test guard the PC Wi-Fi,
+  Bluetooth and graphics firmware; `firmware-sof-signed` (Intel laptop audio) is a must-have too. The image has no apt package lists: anything that installs on
+  the stick runs `apt-get update` first.
 - Release assets are capped at 2 GiB; the workflow splits a bigger ISO. The ClamAV database is
   left out of the image for that reason; the stick downloads it (menu 2 > Update).
 
@@ -113,9 +126,24 @@ owner's key (3F0FF72711D2CBEF, minisign 0.12 signature verified by 0.11 on the r
 in the ISO); smoke test with KVM: all checks, the ISO's key verifies the index, desktop target in 20 s;
 extras checksums: kubectx and stern (checksums.txt), Notepad Next (GitHub digest), netboot.xyz
 (published sums) all OK; YARA rules have no published checksum (recorded); no package missing.
+Verified in the sandbox (round 2, Dec 2026): rescue-whynoboot on a loop-device GPT disk with an
+NTFS Windows tree (missing BCD, pending.xml, low space, ESP on the same disk, unmounts only what it
+mounted); smart_problems on recorded healthy/failing SATA and NVMe smartctl output; battery_health
+on a fake /sys/class/power_supply (Wh and Ah batteries, mouse battery skipped, 45% wear flagged);
+casper-md5check's real binary and JSON on a folder with damaged files (stickcheck result text);
+Prepare-RescueStick.ps1 Windows 11 block in pwsh (match, mismatch, missing hash).
+Verified in QEMU (UEFI, round 2): the published ISO remastered with this branch's overlay: GRUB
+More tools > "Check this stick for errors" boots, runs the check on tty2, names the damaged file,
+saves stickcheck.txt and offers desktop/restart/power off. The published ISO's own md5sum.txt
+matches all 13 listed files (a real build passes).
+Verified in GitHub Actions (branch build 49184598150, 14 Dec 2026): the trimmed image builds with
+no package missing, ISO 1,794,416,640 bytes; smoke test with KVM: boot entries, key programs,
+Wi-Fi/Bluetooth firmware folders, index key, desktop target in 20 s; extras checksums all OK.
 Verified by the owner on a real laptop (Dec 2026): boots, Wi-Fi driver works, menu runs.
 
-Not yet verified anywhere: XFS/btrfs read-only options and whether ntfs3 replays its log on a
+Not yet verified anywhere: rescue-whynoboot on a real Windows disk (BitLocker-locked path,
+efibootmgr entries, hibernated/dirty NTFS, Fast Startup hive value), battery readings on real laptops,
+the Windows 11 ISO steps on Microsoft's real page (microsoft.com is blocked in the sandbox), XFS/btrfs read-only options and whether ntfs3 replays its log on a
 read-only mount, rescue-winboot ESP choice and space check, rescue-chroot GRUB on LVM/LUKS/RAID (no
 device-mapper in the sandbox), OneDrive placeholder detection on a real NTFS disk, rescue-backup and
 rescue-ddrescue same-disk checks on real disks, the extras checksums (GitHub API and boot.netboot.xyz

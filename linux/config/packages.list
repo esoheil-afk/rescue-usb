@@ -2,16 +2,26 @@
 # A name not found in the archive is reported in /root/missing-packages.txt and skipped.
 
 # --- Live system and boot ------------------------------------------------------
-linux-generic casper initramfs-tools systemd-sysv systemd-resolved systemd-timesyncd dbus udev kbd sudo
+linux-image-generic casper initramfs-tools systemd-sysv systemd-resolved systemd-timesyncd dbus udev kbd sudo
 locales tzdata console-setup keyboard-configuration laptop-detect ca-certificates gnupg bash-completion less file
 shim-signed grub-efi-amd64-signed grub-common memtest86+
-intel-microcode amd64-microcode linux-firmware
+intel-microcode amd64-microcode
+# Firmware: every linux-firmware part a PC can use. Left out to save space (about 260 MB in the ISO):
+# linux-firmware-qualcomm-misc (ARM phones, Snapdragon laptops, AI accelerators) and
+# linux-firmware-mellanox-spectrum / -marvell-prestera (data-centre network switches).
+# linux-firmware-minimal is Ubuntu's empty stand-in for the linux-firmware metapackage the kernel asks for.
+linux-firmware-minimal linux-firmware-amd-graphics linux-firmware-amd-misc linux-firmware-broadcom-wireless
+linux-firmware-intel-graphics linux-firmware-intel-misc linux-firmware-intel-wireless linux-firmware-marvell-wireless
+linux-firmware-mediatek linux-firmware-misc linux-firmware-netronome linux-firmware-nvidia-graphics linux-firmware-qlogic
+linux-firmware-qualcomm-graphics linux-firmware-qualcomm-wireless linux-firmware-realtek
+# Intel laptop audio (Sound Open Firmware): without it many newer Intel laptops have no sound
+firmware-sof-signed
 
 # --- Desktop (XFCE, auto-login) -------------------------------------------------
 xserver-xorg-core xserver-xorg-video-all xserver-xorg-input-all x11-xserver-utils xinit
 lightdm lightdm-gtk-greeter xfce4 xfce4-terminal xfce4-whiskermenu-plugin xfce4-screenshooter xfce4-taskmanager
 xfce4-notifyd thunar thunar-volman gvfs gvfs-backends udisks2 polkitd pkexec lxpolkit
-adwaita-icon-theme elementary-xfce-icon-theme greybird-gtk-theme fonts-dejavu-core fonts-noto-core dbus-x11 at-spi2-core
+adwaita-icon-theme greybird-gtk-theme fonts-dejavu-core fonts-noto-core dbus-x11 at-spi2-core
 mousepad ristretto evince galculator xarchiver onboard zenity yad whiptail dialog xdg-utils falkon
 
 # --- Network: wired, Wi-Fi, mobile; drivers come from the kernel + linux-firmware

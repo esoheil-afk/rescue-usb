@@ -111,7 +111,7 @@ new_report() {
 
 # --- Which physical disk is a device on ---------------------------------------------------------
 # base_disks <device>: the whole disk(s) under a partition, LUKS, LVM or RAID device.
-base_disks() { lsblk -snpo NAME,TYPE "$1" 2>/dev/null | awk '$2=="disk"{print $1}' | sort -u; }
+base_disks() { lsblk -rsnpo NAME,TYPE "$1" 2>/dev/null | awk '$2=="disk"{print $1}' | sort -u; }
 # same_disk <dev1> <dev2>: true if both sit on (at least one) common physical disk.
 same_disk() { [ -n "$(comm -12 <(base_disks "$1") <(base_disks "$2"))" ]; }
 # stick_disks: the disk(s) the rescue stick and the running live system are on.
@@ -125,12 +125,75 @@ stick_disks() {
 }
 # on_stick <device>: true if the device is on the rescue stick's disk.
 on_stick() { [ -n "$(comm -12 <(base_disks "$1") <(stick_disks))" ]; }
+# esp_candidates <windows partition>: EFI system partitions, never on the rescue stick.
+# One per line: "same <dev>" (on the same disk as Windows) or "other <dev>" (another disk).
+esp_candidates() {
+  local wdisks p t
+  wdisks="$(base_disks "$1")"
+  while read -r p t; do
+    [ "${t,,}" = c12a7328-f81f-11d2-ba4b-00a0c93ec93b ] || continue
+    on_stick "$p" && continue
+    if [ -n "$(comm -12 <(base_disks "$p") <(echo "$wdisks"))" ]; then echo "same $p"; else echo "other $p"; fi
+  done < <(lsblk -rpno NAME,PARTTYPE)
+}
+# smart_problems <disk>: one plain-English line per health problem; nothing if healthy.
+# Prints "NO-SMART" if the disk gives no SMART data (USB adapters often hide it).
+smart_problems() {
+  local out n
+  out="$(smartctl -H -A "$1" 2>&1)"
+  [[ "$out" =~ (overall-health|SMART\ Health\ Status|SMART\ overall) ]] || { echo NO-SMART; return; }
+  [[ "$out" =~ (FAILED|FAILING_NOW) ]] && echo "the disk's own self-assessment says FAILED"
+  for a in Reallocated_Sector_Ct Current_Pending_Sector Offline_Uncorrectable Reported_Uncorrect; do
+    n="$(awk -v a="$a" '$2==a{print $NF; exit}' <<<"$out")"
+    [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -gt 0 ] && echo "$n ${a//_/ } (damaged areas on the disk)"
+  done
+  n="$(awk -F: '/^Media and Data Integrity Errors/{gsub(/[ ,]/,"",$2); print $2; exit}' <<<"$out")"
+  [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -gt 0 ] && echo "$n NVMe media and data integrity errors"
+  n="$(awk -F: '/^Critical Warning/{gsub(/ /,"",$2); print $2; exit}' <<<"$out")"
+  [ -n "$n" ] && [ "$n" != 0x00 ] && echo "NVMe critical warning $n"
+  n="$(awk -F: '/^Percentage Used/{gsub(/[ %]/,"",$2); print $2; exit}' <<<"$out")"
+  [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 90 ] && echo "SSD worn out: $n% of its rated life used"
+  return 0
+}
+# ntfs_state <device>: ok, hibernated (hibernation or Fast Startup), dirty (not shut down cleanly /
+# needs chkdsk), inuse, or unknown-<code>. Uses ntfs-3g.probe; run it before mounting the partition.
+ntfs_state() {
+  local rc
+  ntfs-3g.probe --readwrite "$1" >/dev/null 2>&1; rc=$?
+  case $rc in 0) echo ok ;; 14) echo hibernated ;; 15) echo dirty ;; 16) echo inuse ;; *) echo "unknown-$rc" ;; esac
+}
 
 # --- Desktop programs ----------------------------------------------------------------------
 # Start a graphical program detached from this terminal, with its output in /tmp/rescue-gui-*.log.
 # (Programs started with a plain "&" print their warnings over the text menus.)
 #   gui <cmd...>       as the desktop user, with that user's session bus (needed by Falkon, Disks, ClamTk)
 #   gui_root <cmd...>  as root on the same display (GParted)
+# battery_health: one line per laptop battery, "<wear %>|<plain-English summary>" (wear -1 if unknown),
+# from /sys/class/power_supply. Wear = how much of the design capacity is lost. No output: no battery.
+battery_health() {
+  local d=${POWER_SUPPLY_DIR:-/sys/class/power_supply} b n design full unit cyc wear txt
+  for b in "$d"/*; do
+    [ "$(cat "$b/type" 2>/dev/null)" = Battery ] || continue
+    [ "$(cat "$b/scope" 2>/dev/null)" = Device ] && continue   # mouse or keyboard battery
+    n="$(basename "$b")"; unit=Wh
+    design="$(cat "$b/energy_full_design" 2>/dev/null)"; full="$(cat "$b/energy_full" 2>/dev/null)"
+    if [ -z "$design" ]; then
+      unit=Ah; design="$(cat "$b/charge_full_design" 2>/dev/null)"; full="$(cat "$b/charge_full" 2>/dev/null)"
+    fi
+    cyc="$(cat "$b/cycle_count" 2>/dev/null)"
+    txt="$n ($(cat "$b/manufacturer" 2>/dev/null | xargs) $(cat "$b/model_name" 2>/dev/null | xargs))"
+    txt="${txt/ ( )/}"
+    if [[ "$design" =~ ^[0-9]+$ ]] && [[ "$full" =~ ^[0-9]+$ ]] && [ "$design" -gt 0 ]; then
+      wear=$(( (design - full) * 100 / design )); [ "$wear" -lt 0 ] && wear=0
+      txt+=": design $(awk -v x="$design" 'BEGIN{printf "%.1f", x/1e6}') $unit, now holds $(awk -v x="$full" 'BEGIN{printf "%.1f", x/1e6}') $unit when full, wear $wear%"
+    else
+      wear=-1; txt+=": capacity not reported"
+    fi
+    if [[ "$cyc" =~ ^[0-9]+$ ]] && [ "$cyc" -gt 0 ]; then txt+=", $cyc charge cycles"; else txt+=", cycle count not reported"; fi
+    echo "$wear|$txt"
+  done
+}
+
 _gui_log() { echo "/tmp/rescue-gui-$(basename "$1").log"; }
 gui() {
   local u="${SUDO_USER:-rescue}" uid log; log="$(_gui_log "$1")"
@@ -249,10 +312,10 @@ mount_part() {
         :
       elif [ "$mode" = rw ]; then
         # Say why only when that really is the reason (ntfs-3g.probe: 14 hibernated, 15 unclean/Fast Startup).
-        ntfs-3g.probe --readwrite "$dev" >/dev/null 2>&1; rc=$?
+        rc="$(ntfs_state "$dev")"
         case $rc in
-          14|15) warn "$dev: Windows is hibernated or was shut down with Fast Startup, so it can only be opened read-only. In Windows, hold Shift while clicking Shut down (or run the 'Turn off Fast Startup' online script), then try again." ;;
-          *) warn "$dev could not be mounted read-write (ntfs-3g.probe code $rc). It may be damaged: run 'chkdsk /f' from Windows or Windows PE." ;;
+          hibernated|dirty) warn "$dev: Windows is hibernated or was shut down with Fast Startup, so it can only be opened read-only. In Windows, hold Shift while clicking Shut down (or run the 'Turn off Fast Startup' online script), then try again." ;;
+          *) warn "$dev could not be mounted read-write (ntfs-3g.probe: $rc). It may be damaged: run 'chkdsk /f' from Windows or Windows PE." ;;
         esac
         return 1
       else

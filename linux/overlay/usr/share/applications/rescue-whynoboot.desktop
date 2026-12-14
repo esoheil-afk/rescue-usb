@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Why Won't Windows Start?
+Comment=Read-only check of boot files, BitLocker, disk health, updates and blue screens
+Icon=dialog-question
+Exec=rescue-term "Why won't Windows start?" rescue-whynoboot
+Terminal=false
+Categories=System;X-Rescue;

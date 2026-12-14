@@ -40,10 +40,17 @@ ls="$(unsquashfs -o $((lba * 2048)) -l "$ISO" 2>/dev/null)"
 for f in usr/local/bin/rescue usr/local/lib/rescue/common.sh usr/local/bin/rescue-scan usr/bin/clamscan \
          usr/bin/minisign usr/sbin/chntpw usr/bin/ddrescue usr/bin/testdisk usr/sbin/gparted usr/sbin/nwipe \
          usr/bin/hivexregedit usr/bin/dislocker usr/sbin/cryptsetup usr/bin/7z etc/rescue-version \
-         etc/rescue/online-scripts.pub; do
+         etc/rescue/online-scripts.pub usr/local/bin/rescue-whynoboot usr/lib/casper/casper-md5check \
+         etc/systemd/system/multi-user.target.wants/rescue-stickcheck.service; do
   [[ "$ls" == *"squashfs-root/$f"$'\n'* ]] || fail "live system lacks /$f"
 done
 pass "key programs present"
+# PC Wi-Fi and Bluetooth firmware must survive any size trim (Qualcomm ath10k/11k/12k and qca
+# Bluetooth, Intel iwlwifi, Realtek rtw88/rtw89, MediaTek).
+for d in ath10k ath11k ath12k qca intel/iwlwifi rtw88 rtw89 mediatek; do
+  [[ "$ls" == *"squashfs-root/usr/lib/firmware/$d/"* ]] || fail "live system lacks Wi-Fi/Bluetooth firmware /usr/lib/firmware/$d"
+done
+pass "Wi-Fi and Bluetooth firmware present"
 
 # The online-scripts public key inside the ISO must be the key the published index is signed with,
 # or every stick made from this ISO refuses the online scripts.

@@ -6,6 +6,12 @@ rep="$(new_report disk-health.txt)"
 for d in $(lsblk -dpno NAME,TYPE | awk '$2=="disk"{print $1}' | grep -vE 'loop|zram|sr'); do
   echo "=================================================================="
   echo "$d  $(lsblk -dno SIZE,MODEL,SERIAL "$d")"
+  probs="$(smart_problems "$d")"
+  case "$probs" in
+    "") echo "  VERDICT: no problems found" ;;
+    NO-SMART) echo "  VERDICT: no SMART data (USB adapter?)" ;;
+    *) echo "  VERDICT: PROBLEMS, back up this disk now:"; sed 's/^/    - /' <<<"$probs" ;;
+  esac
   smartctl -H -i -A "$d" 2>&1 | grep -E 'overall-health|SMART Health|Model|Serial|Power_On_Hours|Reallocated_Sector|Pending_Sector|Offline_Uncorrectable|CRC_Error|Wear_Leveling|Percentage Used|Available Spare|Media and Data Integrity|Power On Hours|Temperature' || echo "  no SMART data (USB adapter? try: smartctl -d sat -a $d)"
 done 2>&1 | tee "$rep"
 cat <<'EOF' | tee -a "$rep"

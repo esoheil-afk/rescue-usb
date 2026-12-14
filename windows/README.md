@@ -77,6 +77,25 @@ script never formats anything. It refuses to run unless the drive is a USB disk 
 .\Prepare-RescueStick.ps1 -Drive E:
 ```
 
+### Optional: a Windows 11 installer on the same stick
+
+The script asks once whether to add an official Windows 11 ISO (press Enter for **No**). It never
+downloads or ships Windows itself: Microsoft hands out the download link only on its own page, one
+per visitor and valid for 24 hours, and blocks scripted requests. If you answer **y**:
+
+1. The script opens <https://www.microsoft.com/software-download/windows11>.
+2. Under *Download Windows 11 Disk Image (ISO) for x64 devices*, choose Windows 11, your language, then *64-bit Download*.
+3. On the same page, open *Verify your download* and copy the SHA256 for your language.
+4. Back in PowerShell, give the ISO's path (it suggests the newest `Win11*.iso` in Downloads) and paste the SHA256.
+
+The ISO is copied only if it matches Microsoft's SHA256. Without the questions:
+
+```powershell
+.\Prepare-RescueStick.ps1 -Drive E: -Windows11Iso "$HOME\Downloads\Win11_25H2_English_x64.iso" -Windows11Sha256 "<SHA256 from Microsoft's page>"
+```
+
+The stick needs exFAT (Ventoy's default): the ISO is bigger than FAT32's 4 GB limit.
+
 Check where your build writes the ISO (the *Create ISO* script) and adjust `-PhoenixIso`. The
 PhoenixPE ISO is saved as `PhoenixPE-<build date>.iso`. Older ones are kept (the plan's
 "keep the last working ISO"), and the script warns once there are more than two. It checks

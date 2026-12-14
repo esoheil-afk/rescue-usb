@@ -1,6 +1,7 @@
-# Rescue Linux: an up-to-date, Linux-based Hiren's BootCD replacement
+# Rescue Linux: a Linux-based alternative to Hiren's BootCD PE
 
-Hiren's BootCD PE hasn't had a release since v1.0.8 (March 2024). This is a replacement built
+Hiren's BootCD PE (v2.0.0, released 10 December 2026, on a Windows 11 PE base) is the Windows PE
+choice; this is the Linux one, and one Ventoy stick can hold both. It is built
 on **Ubuntu 26.04 LTS** (Linux kernel 7.0). It boots on any x64 PC, UEFI or BIOS, with Secure
 Boot on (using Ubuntu's Microsoft-signed shim). It repairs and scans both **Windows and Linux**
 installs while they are offline.
@@ -73,7 +74,8 @@ this ISO with `-LinuxIso <path>` (or just copy it onto the stick). If the tools 
 
 `rescue-selftest` (Self-Test icon, or **T** in the menu) checks boot mode, graphics driver,
 network cards and missing firmware, Wi-Fi, internet and the download sites the tools use, disks
-(including Intel RST/VMD mode hiding NVMe drives), SMART health, installed Windows/Linux,
+(including Intel RST/VMD mode hiding NVMe drives: switching to AHCI is fine for the rescue session,
+but switch back to RAID/VMD before booting Windows, or it fails with INACCESSIBLE_BOOT_DEVICE), SMART health, installed Windows/Linux,
 whether the stick is writable, every tool, ClamAV (with an EICAR test) and YARA, failed services,
 and this boot's errors. It prints PASS/WARN/FAIL lines and saves one report:
 `Rescue-Reports/<date>-<host>/selftest.txt` on the stick, and always

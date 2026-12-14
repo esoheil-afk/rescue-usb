@@ -119,6 +119,9 @@ stage_overlay() {
   rm -rf "$CHROOT"/usr/share/icons/Papirus-Light "$CHROOT"/usr/share/icons/elementary-xfce-hidpi
   find "$CHROOT"/usr/share/locale -mindepth 1 -maxdepth 1 ! -name 'en*' ! -name locale.alias -exec rm -rf {} +
   find "$CHROOT"/usr/share/doc -type f ! -name copyright ! -iname '*licen[cs]e*' -delete
+  # Downloaded package lists (about 35 MB in the ISO): apt-get update fetches fresh ones when a
+  # tool is installed on the stick (extras.sh does that first).
+  find "$CHROOT"/var/lib/apt/lists -maxdepth 1 -type f ! -name lock -delete
   echo "$VERSION" >"$CHROOT/etc/rescue-version"
   # Dark theme and icons (only if those packages made it in).
   local xs="$CHROOT/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml"

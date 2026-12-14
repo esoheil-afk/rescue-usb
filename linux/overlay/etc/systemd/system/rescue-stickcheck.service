@@ -1,0 +1,19 @@
+# Boot menu "Check this stick for errors" (kernel option rescue.checkstick): runs casper's own
+# checker on screen (tty2) and explains the result. Does nothing on a normal boot.
+[Unit]
+Description=Rescue USB: check this stick for errors
+ConditionKernelCommandLine=rescue.checkstick
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/rescue/stickcheck
+StandardInput=tty
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/tty2
+TTYReset=yes
+TTYVHangup=yes
+
+[Install]
+WantedBy=multi-user.target
