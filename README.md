@@ -93,6 +93,7 @@ caps, and all of them work on NTFS. **[Full list of 100+ tools →](docs/TOOLS.m
 | HWiNFO, CPU-Z, HWMonitor | **HardInfo2**, CPU-X, lm-sensors |
 | Victoria, HDDScan | **Surface scan** (read-only, slow and bad areas) |
 | Everything | **FSearch** |
+| Startup Repair (finding the cause) | **Why won't Windows start?** (menu 3): one read-only check, worst problem first |
 | ShowKeyPlus, BlueScreenView, Driver Backup | **Product key**, **Blue screen history**, **Driver backup** (menu 3) |
 | Notepad++ | **Notepad++ look-alike: Notepad Next** (same Scintilla engine and layout; opens text files by default) |
 | WinMerge, HxD, PuTTY | **Meld**, **GHex**, **PuTTY** |

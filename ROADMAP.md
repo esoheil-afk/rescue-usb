@@ -74,6 +74,10 @@ on-demand download (proprietary, large, never bundled).
 - Orca screen reader (about 20 MB; Hiren's has NVDA and Narrator)
 - Point-and-click offline registry editor (today: chntpw text mode, hivexregedit)
 - BCD store viewer/editor for the Windows boot menu (like EasyBCD/BOOTICE)
+- Mac (APFS) disks: Ubuntu 26.04 does not package apfs-fuse, so it is not included. Packaged
+  options to weigh: `libfsapfs-utils` (`fsapfsmount`, read-only FUSE, about 3 MB, also opens
+  encrypted volumes with the password) or `apfs-dkms` (kernel module; needs DKMS and kernel headers
+  on the image). rescue-detect and rescue-backup would then list APFS volumes
 - VeraCrypt and Firefox as downloads on first use (Brave done the same way, menu 7); optional DMDE download (licence forbids bundling)
 
 ## 2f. Security tools pipeline (proposed Dec 2026)

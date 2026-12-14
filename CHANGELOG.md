@@ -23,6 +23,19 @@ Tools to match Hiren's BootCD PE v2.0.0 (see [docs/HIRENS-COMPARISON.md](docs/HI
   default app for text files. It offers to download itself if a build could not include it.
 - Brave browser as an optional download (menu 7), installed from Brave's signed repository on first use
 - New programs: PuTTY, GHex, Geany, Meld, Zenmap, GNOME Firmware, gpart, iotop, evtest
+- **Why won't Windows start?** (menu 3, desktop icon, `rescue-whynoboot`): one read-only check of
+  BitLocker, the EFI partition and Windows boot files, firmware boot entries, disk health, an
+  unclean or hibernated NTFS, stuck updates, recent blue screens and free space on C:, worst
+  problem first, each with the menu tool that fixes it
+- Boot menu > More tools > **Check this stick for errors**: checks every file on the stick against
+  its checksum list and says what to do if something is damaged. The self-test also shows the
+  result of the background check casper runs after every boot
+- **Battery health** in the self-test and the hardware report: design and current capacity, wear
+  and charge cycles; over 40% wear is flagged
+- Disk health shows a plain verdict per disk ("no problems found" or the list of problems)
+- Prepare-RescueStick.ps1 can add an official Windows 11 installer ISO (asked, default No): you
+  download it from Microsoft's page, and it is copied only if it matches Microsoft's SHA256
+- RAID/Intel VMD advice: AHCI is fine for the rescue session, but switch back before starting Windows
 
 Safety fixes from a code review:
 
@@ -52,6 +65,8 @@ Safety fixes from a code review:
   pick which PC's report to check
 - CPU stress test stops when you press Ctrl+C; nwipe never lists the rescue stick
 - BitLocker recovery key and VirusTotal key no longer appear on the command line
+- Disk matching (stick, same-disk warnings, EFI partition choice) read lsblk's tree drawing as part
+  of the disk name, so it could fail under LVM, LUKS or RAID; fixed
 - Build: stops if a must-have package is missing; releases are published only after a boot
   smoke test passes. Prepare-RescueStick.ps1 warns about older Rescue Linux ISOs on the stick
 
