@@ -125,6 +125,10 @@ mounted); smart_problems on recorded healthy/failing SATA and NVMe smartctl outp
 on a fake /sys/class/power_supply (Wh and Ah batteries, mouse battery skipped, 45% wear flagged);
 casper-md5check's real binary and JSON on a folder with damaged files (stickcheck result text);
 Prepare-RescueStick.ps1 Windows 11 block in pwsh (match, mismatch, missing hash).
+Verified in QEMU (UEFI, round 2): the published ISO remastered with this branch's overlay: GRUB
+More tools > "Check this stick for errors" boots, runs the check on tty2, names the damaged file,
+saves stickcheck.txt and offers desktop/restart/power off. The published ISO's own md5sum.txt
+matches all 13 listed files (a real build passes).
 Verified by the owner on a real laptop (Dec 2026): boots, Wi-Fi driver works, menu runs.
 
 Not yet verified anywhere: rescue-whynoboot on a real Windows disk (BitLocker-locked path,
