@@ -92,6 +92,8 @@ get_rustdesk() {
   $C -o "$TMP/rustdesk.deb" "https://github.com/rustdesk/rustdesk/releases/download/$v/$a" || return 1
   # RustDesk publishes no checksum file or signature; GitHub's own digest of the asset is the check.
   check_sum "$TMP/rustdesk.deb" "$(gh_digest rustdesk/rustdesk "$v" "$a")" || { echo "rustdesk: no matching GitHub digest for $a"; return 1; }
+  # The image ships without package lists; fetch them so apt can add RustDesk's dependencies.
+  compgen -G '/var/lib/apt/lists/*_Packages' >/dev/null || apt-get update -qq >/dev/null 2>&1 || true
   DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$TMP/rustdesk.deb" >/dev/null || return 1
   ok rustdesk "$v (sha256 checked: GitHub asset digest; RustDesk publishes no checksums)"
 }

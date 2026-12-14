@@ -4,8 +4,11 @@
 # Every name here must also be in packages.list.
 
 # Boot and session
-linux-generic casper shim-signed grub-efi-amd64-signed grub-pc-bin grub-efi-amd64-bin
+linux-image-generic casper shim-signed grub-efi-amd64-signed grub-pc-bin grub-efi-amd64-bin
 xfce4 lightdm network-manager dbus-user-session whiptail
+# PC Wi-Fi, Bluetooth and graphics firmware (Qualcomm ath10k/11k/12k + qca, Intel iwlwifi, MediaTek, Realtek)
+linux-firmware-qualcomm-wireless linux-firmware-intel-wireless linux-firmware-mediatek linux-firmware-realtek
+linux-firmware-amd-graphics linux-firmware-intel-graphics linux-firmware-nvidia-graphics
 # Windows repair and malware
 clamav clamav-freshclam yara chntpw libhivex-bin libwin-hivex-perl python3-hivex ntfs-3g
 dislocker cryptsetup efibootmgr minisign 7zip
