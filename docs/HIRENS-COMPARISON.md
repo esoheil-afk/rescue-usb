@@ -1,7 +1,8 @@
 # Hiren's BootCD PE and Rescue USB, tool by tool
 
-Every program in **Hiren's BootCD PE x64 v2.0.0** (Windows 11 PE, released 10 December 2026,
-[official list](https://www.hirensbootcd.org/download/)) next to what Rescue USB offers for the same
+Every program in **Hiren's BootCD PE x64 v2.0.0** (a complete rebuild on a Windows 11 PE base,
+released 10 December 2026; [official list](https://www.hirensbootcd.org/download/),
+[changelog](https://www.hirensbootcd.org/changelog/)) next to what Rescue USB offers for the same
 job. Use it to decide which stick to boot, or to keep both on one Ventoy stick and pick per job.
 
 **How to read the Status column**
@@ -24,7 +25,7 @@ BootCD PE is a separate project; this table is our reading of its public program
 | ISO size | 3.86 GB | about 2.1 GB |
 | Memory | 4 GB RAM or more (their requirement) | Tested with 4 GB; about 0.7 GB in use at the desktop |
 | Updates | New versions from the Hiren's team | Rebuilt automatically every month |
-| Wi-Fi and network drivers | Windows PE driver set | Built into the Linux kernel; phone USB tethering works |
+| Wi-Fi and network drivers | Large built-in driver set (storage, network, Wi-Fi, graphics, sound) plus a CustomDrivers folder for your own | Built into the Linux kernel; phone USB tethering works |
 | Secure Boot | Yes | Yes |
 | Best at | Anything that needs Windows itself: SFC, DISM, chkdsk, Windows-only programs | Offline repair and cleanup of Windows **and** Linux, hardware testing, reports |
 

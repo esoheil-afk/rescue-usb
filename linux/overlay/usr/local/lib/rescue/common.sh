@@ -168,6 +168,32 @@ ntfs_state() {
 # (Programs started with a plain "&" print their warnings over the text menus.)
 #   gui <cmd...>       as the desktop user, with that user's session bus (needed by Falkon, Disks, ClamTk)
 #   gui_root <cmd...>  as root on the same display (GParted)
+# battery_health: one line per laptop battery, "<wear %>|<plain-English summary>" (wear -1 if unknown),
+# from /sys/class/power_supply. Wear = how much of the design capacity is lost. No output: no battery.
+battery_health() {
+  local d=${POWER_SUPPLY_DIR:-/sys/class/power_supply} b n design full unit cyc wear txt
+  for b in "$d"/*; do
+    [ "$(cat "$b/type" 2>/dev/null)" = Battery ] || continue
+    [ "$(cat "$b/scope" 2>/dev/null)" = Device ] && continue   # mouse or keyboard battery
+    n="$(basename "$b")"; unit=Wh
+    design="$(cat "$b/energy_full_design" 2>/dev/null)"; full="$(cat "$b/energy_full" 2>/dev/null)"
+    if [ -z "$design" ]; then
+      unit=Ah; design="$(cat "$b/charge_full_design" 2>/dev/null)"; full="$(cat "$b/charge_full" 2>/dev/null)"
+    fi
+    cyc="$(cat "$b/cycle_count" 2>/dev/null)"
+    txt="$n ($(cat "$b/manufacturer" 2>/dev/null | xargs) $(cat "$b/model_name" 2>/dev/null | xargs))"
+    txt="${txt/ ( )/}"
+    if [[ "$design" =~ ^[0-9]+$ ]] && [[ "$full" =~ ^[0-9]+$ ]] && [ "$design" -gt 0 ]; then
+      wear=$(( (design - full) * 100 / design )); [ "$wear" -lt 0 ] && wear=0
+      txt+=": design $(awk -v x="$design" 'BEGIN{printf "%.1f", x/1e6}') $unit, now holds $(awk -v x="$full" 'BEGIN{printf "%.1f", x/1e6}') $unit when full, wear $wear%"
+    else
+      wear=-1; txt+=": capacity not reported"
+    fi
+    if [[ "$cyc" =~ ^[0-9]+$ ]] && [ "$cyc" -gt 0 ]; then txt+=", $cyc charge cycles"; else txt+=", cycle count not reported"; fi
+    echo "$wear|$txt"
+  done
+}
+
 _gui_log() { echo "/tmp/rescue-gui-$(basename "$1").log"; }
 gui() {
   local u="${SUDO_USER:-rescue}" uid log; log="$(_gui_log "$1")"

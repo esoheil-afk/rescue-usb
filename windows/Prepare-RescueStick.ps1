@@ -11,6 +11,10 @@
       - downloads a fresh Microsoft Safety Scanner into Tools\ and checks its Microsoft signature
       - copies a new PhoenixPE ISO under a dated name, keeping the older ones (it deletes nothing)
       - copies the Rescue Linux ISO and any other rescue ISOs (-ExtraIso) if given
+      - optionally (asked, default No) copies an official Windows 11 ISO that YOU downloaded from
+        Microsoft's page, after checking it against the SHA256 Microsoft publishes there. The script
+        never downloads Windows itself: Microsoft gives the link only on its web page, per visitor,
+        valid for 24 hours, and blocks scripted requests.
       - writes <iso>.sha256 next to each ISO it copies, and Tools\stick-manifest.txt (files, sizes, SHA256, msert version)
 
 .EXAMPLE
@@ -20,6 +24,11 @@
 .EXAMPLE
     # Before each job: just refresh the Safety Scanner (it expires after 10 days)
     .\Prepare-RescueStick.ps1 -Drive E:
+
+.EXAMPLE
+    # Add a Windows 11 installer you downloaded from https://www.microsoft.com/software-download/windows11
+    # (paste the SHA256 shown under "Verify your download" on that page):
+    .\Prepare-RescueStick.ps1 -Drive E: -Windows11Iso $HOME\Downloads\Win11_25H2_English_x64.iso -Windows11Sha256 <hash from Microsoft's page>
 #>
 [CmdletBinding()]
 param(
@@ -27,6 +36,8 @@ param(
     [string]$PhoenixIso,
     [Alias('EsetIso')][string[]]$ExtraIso,   # any other rescue ISOs to copy (ESET SysRescue Live was discontinued in 2023)
     [string]$LinuxIso,
+    [string]$Windows11Iso,      # an official Windows 11 ISO already downloaded from Microsoft's page
+    [string]$Windows11Sha256,   # the SHA256 Microsoft lists for it under "Verify your download"
     [switch]$SkipMsert,
     [switch]$Force   # skip the "is this really the Ventoy stick?" check
 )
@@ -81,6 +92,7 @@ function Copy-Iso([string]$Source, [string]$TargetName) {
     $target = Join-Path $root $TargetName
     $free = (Get-Volume -DriveLetter $letter).SizeRemaining
     $size = (Get-Item $Source).Length
+    if ($vol.FileSystem -eq 'FAT32' -and $size -ge 4GB) { throw "$TargetName is 4 GB or more and ${letter}: is FAT32, which cannot hold it. Reinstall Ventoy with exFAT (its default)." }
     if ($size -gt $free) { throw ("Not enough space on {0}: for {1}: need {2:N1} GB, have {3:N1} GB." -f $letter, $TargetName, ($size/1GB), ($free/1GB)) }
     Write-Host "Copying $TargetName ..."
     Copy-Item -Path $Source -Destination $target -Force
@@ -111,6 +123,48 @@ if ($LinuxIso) {
         Write-Warning ("{0} older Rescue Linux ISO(s) are still on the stick. Ventoy lists them next to {1}, so it is easy to boot an old one. Once {1} works on real hardware, delete these (and their .sha256 files):" -f @($old).Count, $name)
         $old | ForEach-Object { Write-Warning "  $($_.Name)" }
     }
+}
+
+# --- Optional: official Windows 11 installer ISO ------------------------------------------------------
+# Never downloaded or bundled by this script (see .DESCRIPTION): you download it from Microsoft's
+# page, and it is copied only if it matches the SHA256 Microsoft publishes on that same page.
+$winPage = 'https://www.microsoft.com/software-download/windows11'
+$haveWin = Get-ChildItem -Path $root -Filter 'Win11*.iso' -ErrorAction SilentlyContinue
+if (-not $Windows11Iso -and -not $haveWin -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
+    $answer = Read-Host "`nAlso put an official Windows 11 installer ISO on the stick (about 7 GB)? [y/N]"
+    if ($answer -match '^(y|yes)$') {
+        Write-Host @"
+
+Microsoft gives the download link only on its own web page (one per visitor, valid 24 hours), so
+this script cannot fetch it for you. Opening the page now:
+  1. Under "Download Windows 11 Disk Image (ISO) for x64 devices", choose Windows 11 and click Download Now / Confirm.
+  2. Pick the language, click Confirm, then "64-bit Download". Save the file (Win11_..._x64.iso).
+  3. On the same page, open "Verify your download" and copy the SHA256 for your language.
+  4. Come back here.
+"@
+        Start-Process $winPage
+        $guess = Get-ChildItem -Path (Join-Path $HOME 'Downloads') -Filter 'Win11*.iso' -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        $prompt = 'Path of the downloaded ISO' + $(if ($guess) { " [Enter = $($guess.FullName)]" } else { '' })
+        $Windows11Iso = Read-Host $prompt
+        if (-not $Windows11Iso -and $guess) { $Windows11Iso = $guess.FullName }
+        $Windows11Sha256 = Read-Host 'SHA256 from "Verify your download" on Microsoft''s page'
+    }
+}
+if ($Windows11Iso) {
+    $Windows11Iso = $Windows11Iso.Trim('"', ' ')
+    if (-not (Test-Path $Windows11Iso)) { throw "Windows 11 ISO not found: $Windows11Iso" }
+    $want = ($Windows11Sha256 -replace '\s', '').ToUpper()
+    if ($want -notmatch '^[0-9A-F]{64}$') {
+        throw "No valid SHA256 given for the Windows 11 ISO. Copy it from 'Verify your download' on $winPage and run again with -Windows11Sha256."
+    }
+    Write-Host 'Checking the Windows 11 ISO against Microsoft''s SHA256 (takes a minute)...'
+    $got = (Get-FileHash $Windows11Iso -Algorithm SHA256).Hash
+    if ($got -ne $want) {
+        throw "The Windows 11 ISO does NOT match Microsoft's SHA256 (file: $got, Microsoft: $want). Not copied. Check that you copied the hash for the same language, or download it again."
+    }
+    Write-Host 'SHA256 matches Microsoft''s published value.'
+    Copy-Iso $Windows11Iso (Split-Path $Windows11Iso -Leaf)
 }
 
 # --- Manifest ----------------------------------------------------------------------------------------

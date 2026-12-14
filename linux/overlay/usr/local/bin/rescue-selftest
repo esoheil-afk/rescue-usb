@@ -46,6 +46,16 @@ section "Hardware"
 T inxi -Fxxz -c0 | scrub
 mem=$(awk '/MemTotal/{print int($2/1024)}' /proc/meminfo)
 [ "$mem" -lt 3500 ] && result WARN memory "Only ${mem} MB RAM: big scans may be slow" || result PASS memory "${mem} MB RAM"
+bat="$(battery_health)"
+if [ -z "$bat" ]; then
+  result INFO battery "No laptop battery (desktop PC)"
+else
+  while IFS='|' read -r wear txt; do
+    if [ "$wear" -gt 40 ]; then result WARN battery "$txt: worn out, holds much less than new; consider a replacement"
+    elif [ "$wear" -lt 0 ]; then result INFO battery "$txt"
+    else result PASS battery "$txt"; fi
+  done <<<"$bat"
+fi
 
 # ---------------------------------------------------------------------------------------------
 section "Graphics and desktop"
@@ -117,6 +127,12 @@ if [ "$rd" = /var/tmp/rescue-reports ]; then
 else
   result PASS stick "Reports are saved on the stick ($rd)"
 fi
+# casper checks every file of the image in the background after each boot (casper-md5check).
+case "$(sed -n 's/.*"result": *"\([a-z]*\)".*/\1/p' /run/casper-md5check.json 2>/dev/null | head -1)" in
+  pass) result PASS stick "Stick check: every file of the image matches its checksum" ;;
+  fail) result FAIL stick "Stick check: damaged files on the stick ($(sed -n '/checksum_missmatch/,/\]/{s/^ *"\(.*\)",\{0,1\}$/\1/p}' /run/casper-md5check.json | paste -sd ' ')). Copy the ISO to the stick again" ;;
+  *) result INFO stick "Stick check not finished yet (or skipped); boot menu > More tools > Check this stick for errors" ;;
+esac
 
 # ---------------------------------------------------------------------------------------------
 section "Tools"

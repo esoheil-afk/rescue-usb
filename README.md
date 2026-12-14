@@ -11,6 +11,8 @@ trusted.** It works like Hiren's BootCD PE: boot the broken PC from the stick, p
 menu, and fix the installed system while it is switched off. The difference is underneath: instead
 of a Windows PE image, it runs a full, current Linux.
 
+Free, no ads, no tracking, no paid version.
+
 - **Light.** The desktop uses about 0.7 GB of RAM after boot (measured in a VM) and the ISO is about 2 GB.
   No Windows PE licensing or driver injection to deal with.
 - **Keeps itself up to date.** GitHub rebuilds it on the 1st of every month from Ubuntu 26.04 LTS, so
@@ -155,11 +157,11 @@ does not have to load a whole Windows image before the desktop appears. Pick whi
 
 | | Hiren's BootCD PE | Rescue Linux |
 |---|---|---|
-| Base | Windows 11 PE (v2.0.0, December 2026) | Ubuntu 26.04 LTS |
+| Base | Windows 11 PE (v2.0.0, released 10 December 2026; [changelog](https://www.hirensbootcd.org/changelog/)) | Ubuntu 26.04 LTS |
 | ISO size and memory | 3.86 GB; 4 GB RAM or more | About 2.1 GB; about 0.7 GB RAM in use at the desktop |
 | Updates | New releases from the Hiren's team ([download page](https://www.hirensbootcd.org/download/)) | Rebuilt automatically every month from the latest Ubuntu packages |
 | Startup | Windows PE copies its whole system image into RAM before the desktop appears | Reads from the stick as needed |
-| Network and Wi-Fi drivers | Windows PE driver set; missing ones must be added to the image | Built into the Linux kernel and linux-firmware, updated monthly; phone USB tethering works too |
+| Network and Wi-Fi drivers | Large built-in driver set (storage incl. NVMe, RAID and Intel RST, network, Wi-Fi, graphics, sound); your own drivers go in the CustomDrivers folder on the stick | Built into the Linux kernel and linux-firmware, updated monthly; phone USB tethering works too |
 | Windows-only tools (SFC, DISM, chkdsk) | Yes | No: use a Windows PE image from the same stick ([`windows/`](windows/README.md)) |
 | Repairs Linux installs | Limited | Yes |
 | Kubernetes and cloud CLIs | No | Yes |

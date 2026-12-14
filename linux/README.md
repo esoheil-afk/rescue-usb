@@ -1,6 +1,7 @@
-# Rescue Linux: an up-to-date, Linux-based Hiren's BootCD replacement
+# Rescue Linux: a Linux-based alternative to Hiren's BootCD PE
 
-Hiren's BootCD PE hasn't had a release since v1.0.8 (March 2024). This is a replacement built
+Hiren's BootCD PE (v2.0.0, released 10 December 2026, on a Windows 11 PE base) is the Windows PE
+choice; this is the Linux one, and one Ventoy stick can hold both. It is built
 on **Ubuntu 26.04 LTS** (Linux kernel 7.0). It boots on any x64 PC, UEFI or BIOS, with Secure
 Boot on (using Ubuntu's Microsoft-signed shim). It repairs and scans both **Windows and Linux**
 installs while they are offline.
