@@ -74,6 +74,12 @@ give Windows commands for PowerShell (not cmd syntax), and put steps in numbered
 - ISO size: 2,128,435,200 bytes on 13 Dec 2026 (build-2026.12.13-6, with Notepad Next, 97 MB
   unpacked), only about 19 MB under the 2 GiB asset cap. Check the size before adding anything; a
   bigger ISO gets split into parts the owner has to join.
+- **Firmware and kernel are listed part by part** in `packages.list`: `linux-image-generic` (no
+  headers) and `linux-firmware-minimal` plus the PC firmware packages, leaving out qualcomm-misc,
+  mellanox-spectrum and marvell-prestera. Do not put back `linux-generic` or `linux-firmware`: they
+  pull those in again (about 290 MB in the ISO). `must-have.list` and the smoke test guard the PC Wi-Fi,
+  Bluetooth and graphics firmware. The image has no apt package lists: anything that installs on
+  the stick runs `apt-get update` first.
 - Release assets are capped at 2 GiB; the workflow splits a bigger ISO. The ClamAV database is
   left out of the image for that reason; the stick downloads it (menu 2 > Update).
 

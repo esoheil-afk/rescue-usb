@@ -36,6 +36,9 @@ Tools to match Hiren's BootCD PE v2.0.0 (see [docs/HIRENS-COMPARISON.md](docs/HI
 - Prepare-RescueStick.ps1 can add an official Windows 11 installer ISO (asked, default No): you
   download it from Microsoft's page, and it is copied only if it matches Microsoft's SHA256
 - RAID/Intel VMD advice: AHCI is fine for the rescue session, but switch back before starting Windows
+- Smaller ISO (about 330 MB less), with nothing you'd notice: no kernel headers, no firmware for ARM
+  phones/Snapdragon laptops or data-centre network switches, no unused icon theme, no stored package
+  lists. All PC Wi-Fi, Bluetooth and graphics firmware stays, and the build test now checks it
 
 Safety fixes from a code review:
 
