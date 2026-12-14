@@ -79,7 +79,7 @@ give Windows commands for PowerShell (not cmd syntax), and put steps in numbered
   headers) and `linux-firmware-minimal` plus the PC firmware packages, leaving out qualcomm-misc,
   mellanox-spectrum and marvell-prestera. Do not put back `linux-generic` or `linux-firmware`: they
   pull those in again (about 290 MB in the ISO). `must-have.list` and the smoke test guard the PC Wi-Fi,
-  Bluetooth and graphics firmware. The image has no apt package lists: anything that installs on
+  Bluetooth and graphics firmware; `firmware-sof-signed` (Intel laptop audio) is a must-have too. The image has no apt package lists: anything that installs on
   the stick runs `apt-get update` first.
 - Release assets are capped at 2 GiB; the workflow splits a bigger ISO. The ClamAV database is
   left out of the image for that reason; the stick downloads it (menu 2 > Update).

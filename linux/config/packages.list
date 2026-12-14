@@ -14,6 +14,8 @@ linux-firmware-minimal linux-firmware-amd-graphics linux-firmware-amd-misc linux
 linux-firmware-intel-graphics linux-firmware-intel-misc linux-firmware-intel-wireless linux-firmware-marvell-wireless
 linux-firmware-mediatek linux-firmware-misc linux-firmware-netronome linux-firmware-nvidia-graphics linux-firmware-qlogic
 linux-firmware-qualcomm-graphics linux-firmware-qualcomm-wireless linux-firmware-realtek
+# Intel laptop audio (Sound Open Firmware): without it many newer Intel laptops have no sound
+firmware-sof-signed
 
 # --- Desktop (XFCE, auto-login) -------------------------------------------------
 xserver-xorg-core xserver-xorg-video-all xserver-xorg-input-all x11-xserver-utils xinit

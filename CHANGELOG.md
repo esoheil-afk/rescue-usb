@@ -39,6 +39,7 @@ Tools to match Hiren's BootCD PE v2.0.0 (see [docs/HIRENS-COMPARISON.md](docs/HI
 - Smaller ISO (about 330 MB less), with nothing you'd notice: no kernel headers, no firmware for ARM
   phones/Snapdragon laptops or data-centre network switches, no unused icon theme, no stored package
   lists. All PC Wi-Fi, Bluetooth and graphics firmware stays, and the build test now checks it
+- Intel laptop audio firmware (Sound Open Firmware) added: many newer Intel laptops had no sound
 
 Safety fixes from a code review:
 
