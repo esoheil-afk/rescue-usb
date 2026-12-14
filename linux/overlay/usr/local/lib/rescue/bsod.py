@@ -2,7 +2,8 @@
 """Blue screen history of an offline Windows, like BlueScreenView: reads the crash dump headers in
 Windows\\Minidump and Windows\\MEMORY.DMP and shows the stop code, its name and what usually causes it.
 
-usage: bsod.py <windows-root>
+usage: bsod.py <windows-root>            full history
+       bsod.py --brief <windows-root>    one line about the last 30 days (used by rescue-whynoboot)
 """
 import datetime
 import glob
@@ -17,7 +18,7 @@ NAMES = {
     0x3B: ("SYSTEM_SERVICE_EXCEPTION", "a driver or system file crashed; graphics drivers are common"),
     0x50: ("PAGE_FAULT_IN_NONPAGED_AREA", "faulty RAM, a bad driver or antivirus"),
     0x7A: ("KERNEL_DATA_INPAGE_ERROR", "the disk could not be read: check disk health and cables"),
-    0x7B: ("INACCESSIBLE_BOOT_DEVICE", "Windows cannot see its disk: storage mode (AHCI/RST) changed, or a storage driver problem"),
+    0x7B: ("INACCESSIBLE_BOOT_DEVICE", "Windows cannot see its disk: storage mode changed (if the BIOS was switched from RAID/VMD to AHCI, switch it back), or a storage driver problem"),
     0x7E: ("SYSTEM_THREAD_EXCEPTION_NOT_HANDLED", "a driver crashed"),
     0x7F: ("UNEXPECTED_KERNEL_MODE_TRAP", "hardware: RAM, overheating or overclocking"),
     0x9F: ("DRIVER_POWER_STATE_FAILURE", "a driver hung during sleep or shutdown"),
@@ -69,8 +70,7 @@ def find_ci(root, *parts):
     return cur
 
 
-def main():
-    root = sys.argv[1]
+def dump_files(root):
     win = find_ci(root, "Windows")
     files = []
     if win:
@@ -81,6 +81,31 @@ def main():
         if full:
             files.append(full)
     files.sort(key=os.path.getmtime, reverse=True)
+    return files
+
+
+def brief(root, days=30):
+    """Print one line: how many crash dumps in the last `days` days and the newest one's stop code."""
+    cutoff = datetime.datetime.now().timestamp() - days * 86400
+    recent = [f for f in dump_files(root) if os.path.getmtime(f) >= cutoff]
+    if not recent:
+        print(f"no blue screens in the last {days} days")
+        return
+    hdr = read_header(recent[0])
+    when = datetime.datetime.fromtimestamp(os.path.getmtime(recent[0])).strftime("%Y-%m-%d")
+    what = "unreadable dump"
+    if hdr:
+        name, hint = NAMES.get(hdr[0], ("unknown stop code", ""))
+        what = f"0x{hdr[0]:08X} {name}" + (f" ({hint})" if hint else "")
+    print(f"{len(recent)} blue screen(s) in the last {days} days; newest {when}: {what}")
+
+
+def main():
+    if len(sys.argv) > 2 and sys.argv[1] == "--brief":
+        brief(sys.argv[2])
+        return
+    root = sys.argv[1]
+    files = dump_files(root)
     print("Blue screen history (newest first)")
     print("==================================")
     if not files:

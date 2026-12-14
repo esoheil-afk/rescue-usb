@@ -217,9 +217,10 @@ confirmation.
 **Does it work on Macs?** Apple Silicon Macs can't boot it. Intel Macs may; that hasn't been tested.
 
 **It doesn't see the PC's internal disk.** Many new laptops ship with Intel RST / VMD ("RAID On")
-switched on in the BIOS, which hides NVMe disks from Linux (the self-test warns about it). Switching it
-to AHCI fixes that, but Windows may then fail to boot until it is switched back: change it only for
-the rescue session and set it back afterwards, or ask before changing it on someone else's PC.
+switched on in the BIOS, which hides NVMe disks from Linux (the self-test warns about it). It is fine
+to switch it to AHCI (or turn VMD off) for the rescue session, but **switch it back to RAID/VMD before
+booting Windows again**: Windows installed in RAID/VMD mode fails to start in AHCI mode
+(INACCESSIBLE_BOOT_DEVICE). Ask before changing it on someone else's PC.
 
 **Is it updated automatically?** Yes. GitHub rebuilds and publishes a new ISO on the 1st of every
 month with the latest Ubuntu packages, security fixes, tools and malware rules. Online scripts update

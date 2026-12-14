@@ -88,7 +88,7 @@ lsblk -o NAME,SIZE,TYPE,TRAN,FSTYPE,LABEL,MODEL -e7
 if lspci -nn | grep -qiE 'RAID bus controller|Volume Management Device|VMD'; then
   lspci -nn | grep -iE 'RAID|VMD'
   if ! lsblk -dno NAME | grep -q '^nvme' && ! lsblk -dno TRAN | grep -q sata; then
-    result FAIL disks "Disk controller in RAID/Intel VMD (RST) mode and no internal disk visible: set SATA/NVMe mode to AHCI in the BIOS, or turn off VMD"
+    result FAIL disks "Disk controller in RAID/Intel VMD (RST) mode and no internal disk visible. For this rescue session you may set SATA/NVMe mode to AHCI (or turn off VMD) in the BIOS, but SWITCH IT BACK to RAID/VMD before booting Windows again, or Windows fails to start (INACCESSIBLE_BOOT_DEVICE)"
   else result INFO disks "RAID/VMD controller present (disks are visible)"; fi
 fi
 ndisk=$(lsblk -dno TYPE,TRAN | awk '$1=="disk" && $2!="usb"' | wc -l)

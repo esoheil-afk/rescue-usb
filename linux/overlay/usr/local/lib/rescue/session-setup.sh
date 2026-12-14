@@ -3,7 +3,7 @@
 # does not ask before opening them, start the polkit agent, and open the Rescue Toolkit.
 desk="$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")"
 mkdir -p "$desk"
-for app in rescue-toolkit rescue-selftest rescue-malware rescue-autoruns rescue-winpass rescue-bitlocker rescue-diskhealth \
+for app in rescue-toolkit rescue-selftest rescue-whynoboot rescue-malware rescue-autoruns rescue-winpass rescue-bitlocker rescue-diskhealth \
            rescue-reports gparted org.gnome.DiskUtility clamtk org.kde.falkon nm-connection-editor xfce4-terminal rescue-k8s notepadnext; do
   f="/usr/share/applications/$app.desktop"
   [ -f "$f" ] || continue

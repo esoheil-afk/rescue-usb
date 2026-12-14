@@ -71,6 +71,7 @@ menu_malware() {
 
 menu_windows() {
   while c=$(wt --title "Windows recovery" --menu "Tools for an installed Windows" 20 78 12 \
+      whynoboot "Why won't Windows start? Read-only check" \
       bitlocker "Unlock a BitLocker drive with the recovery key" \
       password  "Reset or unlock a local Windows account (chntpw)" \
       registry  "Browse/edit the offline registry (chntpw)" \
@@ -86,6 +87,7 @@ menu_windows() {
       bsod) run rescue-bsod ;;
       drivers) run rescue-driverexport ;;
       regbak) run rescue-regbackup ;;
+      whynoboot) run rescue-whynoboot ;;
       bitlocker) run rescue-bitlocker ;;
       password) run rescue-winpass ;;
       registry) run rescue-winpass --registry ;;

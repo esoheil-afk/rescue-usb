@@ -73,7 +73,8 @@ this ISO with `-LinuxIso <path>` (or just copy it onto the stick). If the tools 
 
 `rescue-selftest` (Self-Test icon, or **T** in the menu) checks boot mode, graphics driver,
 network cards and missing firmware, Wi-Fi, internet and the download sites the tools use, disks
-(including Intel RST/VMD mode hiding NVMe drives), SMART health, installed Windows/Linux,
+(including Intel RST/VMD mode hiding NVMe drives: switching to AHCI is fine for the rescue session,
+but switch back to RAID/VMD before booting Windows, or it fails with INACCESSIBLE_BOOT_DEVICE), SMART health, installed Windows/Linux,
 whether the stick is writable, every tool, ClamAV (with an EICAR test) and YARA, failed services,
 and this boot's errors. It prints PASS/WARN/FAIL lines and saves one report:
 `Rescue-Reports/<date>-<host>/selftest.txt` on the stick, and always

@@ -11,13 +11,10 @@ wmp="$(mount_part "$win" ro)" || die "Could not mount $win"
 is_windows_root "$wmp" || die "No Windows on $win"
 # The EFI system partition (ESP) Windows boots from is normally on the same disk as Windows.
 # Never offer one on the rescue stick (Ventoy and this ISO have their own).
-wdisks="$(base_disks "$win")"
 same=(); other=()
-while read -r p t; do
-  [ "${t,,}" = c12a7328-f81f-11d2-ba4b-00a0c93ec93b ] || continue
-  on_stick "$p" && continue
-  if [ -n "$(comm -12 <(base_disks "$p") <(echo "$wdisks"))" ]; then same+=("$p"); else other+=("$p"); fi
-done < <(lsblk -rpno NAME,PARTTYPE)
+while read -r where p; do
+  if [ "$where" = same ]; then same+=("$p"); else other+=("$p"); fi
+done < <(esp_candidates "$win")
 if [ ${#same[@]} -eq 1 ] && [ ${#other[@]} -eq 0 ]; then
   esp="${same[0]}"
 else

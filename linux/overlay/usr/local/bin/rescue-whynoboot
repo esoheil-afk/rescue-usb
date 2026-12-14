@@ -1,0 +1,195 @@
+#!/usr/bin/env bash
+# Why won't Windows start? Read-only checks of an installed Windows, reported in plain English,
+# worst problem first, each with the menu tool that fixes it. Nothing is changed on the disk.
+source /usr/local/lib/rescue/common.sh
+need_root "$@"
+
+dev="$(pick_part "Which partition holds Windows (usually the largest NTFS or BitLocker one)?" 'ntfs|BitLocker')" || exit 1
+
+problems=() oks=() notes=()
+# prob <severity 1 worst .. 4> <text>
+prob() { problems+=("$1|$2"); }
+ok()   { oks+=("$1"); }
+note() { notes+=("$1"); }
+
+# Mount points this tool created; unmounted again at the end.
+mounted=()
+cleanup() { local m; for m in "${mounted[@]}"; do umount "$m" 2>/dev/null; done; }
+trap cleanup EXIT
+MP=""
+mount_ro() {  # mount_ro <dev>: sets MP; remembers what it mounted itself (no subshell, or that is lost)
+  local was=0
+  MP=""
+  mountpoint -q "$RESCUE_MNT/$(basename "$1")" && was=1
+  MP="$(mount_part "$1" ro 2>/dev/null)" || { MP=""; return 1; }
+  [ "$was" = 0 ] && mounted+=("$MP")
+  return 0
+}
+
+say "Checking $dev (read-only)..."
+
+# 1. BitLocker
+win="$dev" mp=""
+if [ "$(fstype "$dev")" = BitLocker ]; then
+  if [ -b "/dev/mapper/bitlk-$(basename "$dev")" ]; then
+    win="/dev/mapper/bitlk-$(basename "$dev")"
+    ok "BitLocker: the drive is encrypted and already unlocked in this session."
+  else
+    prob 1 "The Windows drive is BitLocker-encrypted and locked. If Windows asks for a recovery key at start-up, find the 48-digit key at aka.ms/myrecoverykey (sign in with the Microsoft account used on this PC), on a printout or USB stick from the setup, or ask the work IT department; match the Key ID shown on the blue screen. Fix: menu 3 > bitlocker unlocks it here, then run this check again for the full report."
+    win=""
+  fi
+fi
+
+# 2. Windows files on the partition
+if [ -n "$win" ]; then
+  state="$(ntfs_state "$win")"
+  if mount_ro "$win" && mp="$MP" && is_windows_root "$mp"; then
+    pc="$(computer_name "$mp")"
+    ok "Windows found on $win${pc:+ (PC name: $pc)}."
+  else
+    prob 1 "No Windows installation found on $win (or it cannot be read). Pick the right partition, or check the disk with menu 5 > health."
+    mp=""
+  fi
+  case "$state" in
+    ok) ok "NTFS: cleanly shut down, no hibernation." ;;
+    hibernated) prob 3 "Windows is hibernated (or shut down with Fast Startup). It will try to resume an old session; after hardware or BIOS changes that can hang or crash. Fix: menu 7 > scripts > win-fast-startup-off, or in Windows hold Shift while clicking Shut down." ;;
+    dirty) prob 2 "The Windows drive is marked 'dirty' (not shut down cleanly, or file system errors). Windows may run a long disk check at start or fail to start. Fix: 'chkdsk C: /f' from Windows PE or the Windows installer's Command Prompt; turn off Fast Startup afterwards (menu 7 > scripts > win-fast-startup-off)." ;;
+    inuse) prob 3 "The Windows drive is in use by another program here; close it and run this check again." ;;
+    *) prob 2 "The NTFS file system could not be checked ($state); it may be damaged. Fix: 'chkdsk C: /f' from Windows PE, and check the disk with menu 5 > health." ;;
+  esac
+fi
+
+# 3. EFI system partition and Windows boot files
+if [ -d /sys/firmware/efi ] || [ -n "$(esp_candidates "$dev")" ]; then
+  same=() other=()
+  while read -r where p; do
+    if [ "$where" = same ]; then same+=("$p"); else other+=("$p"); fi
+  done < <(esp_candidates "$dev")
+  if [ ${#same[@]} -eq 0 ]; then
+    if [ ${#other[@]} -gt 0 ]; then
+      prob 2 "There is no EFI system partition on the Windows disk; Windows boots from one on another disk (${other[*]}). If that disk was removed or replaced, Windows cannot start. Fix: menu 3 > boot (rescue-winboot) recreates the boot files."
+    else
+      prob 1 "No EFI system partition found for this Windows (the small FAT32 boot partition). Without it a UEFI PC cannot start Windows. Fix: menu 3 > boot (rescue-winboot); if the partition itself is gone, create a 300 MB FAT32 partition with GParted (menu 5) first."
+    fi
+  fi
+  for p in "${same[@]}"; do
+    if ! mount_ro "$p"; then
+      prob 2 "The EFI system partition $p cannot be read; it may be damaged. Fix: menu 3 > boot (rescue-winboot), or TestDisk (menu 5)."
+      continue
+    fi
+    e="$MP"
+    if [ -n "$(ipath "$e" 'EFI\Microsoft\Boot\bootmgfw.efi')" ]; then
+      ok "EFI partition $p has the Windows Boot Manager (\\EFI\\Microsoft\\Boot\\bootmgfw.efi)."
+    else
+      prob 1 "The Windows Boot Manager (\\EFI\\Microsoft\\Boot\\bootmgfw.efi) is missing from $p. Fix: menu 3 > boot (rescue-winboot)."
+    fi
+    if [ -n "$(ipath "$e" 'EFI\Microsoft\Boot\BCD')" ]; then
+      ok "EFI partition $p has the boot configuration (BCD store)."
+    else
+      prob 1 "The boot configuration (BCD store, \\EFI\\Microsoft\\Boot\\BCD) is missing from $p. Fix: menu 3 > boot (rescue-winboot)."
+    fi
+    avail="$(df -Pk "$e" | awk 'NR==2{print $4}')"
+    [ -n "$avail" ] && [ "$avail" -lt 5120 ] && \
+      prob 3 "The EFI partition $p is almost full ($((avail/1024)) MB free); Windows updates can fail to write boot files. Fix: remove old boot entries of other systems from it, or make it bigger with GParted (menu 5)."
+  done
+else
+  note "This PC was started in legacy BIOS mode, so UEFI boot files were not checked. Fix BIOS boot problems with TestDisk (menu 5) or the Windows installer's 'Startup Repair'."
+fi
+
+# 4. Firmware boot entries
+if [ -d /sys/firmware/efi ] && command -v efibootmgr >/dev/null; then
+  entries="$(efibootmgr -v 2>/dev/null)"
+  first="$(awk -F': ' '/^BootOrder/{split($2,a,","); print a[1]}' <<<"$entries")"
+  winent="$(grep -i 'bootmgfw\.efi' <<<"$entries" | grep -o '^Boot[0-9A-Fa-f]\{4\}' | sed 's/^Boot//')"
+  if [ -z "$entries" ]; then
+    note "The firmware boot entries could not be read (efibootmgr)."
+  elif [ -z "$winent" ]; then
+    prob 2 "The PC's firmware (BIOS) has no boot entry for Windows Boot Manager. Fix: menu 3 > boot (rescue-winboot) adds it; or choose the disk in the BIOS boot menu."
+  elif [[ " $(tr '\n' ' ' <<<"$winent")" != *" $first "* ]]; then
+    ok "Firmware boot entry for Windows exists (Boot$(head -1 <<<"$winent"))."
+    note "Windows Boot Manager is not first in the BIOS boot order (first is Boot$first). That is normal while this stick is booted; if the PC never reaches Windows without the stick, put Windows Boot Manager first in the BIOS."
+  else
+    ok "Firmware boot entry for Windows exists and is first in the boot order."
+  fi
+fi
+
+# 5. Disk health
+for d in $(base_disks "$dev"); do
+  out="$(smart_problems "$d")"
+  if [ "$out" = NO-SMART ]; then
+    note "$d: no SMART health data (USB adapter or RAID controller?)."
+  elif [ -n "$out" ]; then
+    prob 1 "The disk $d is failing: $(paste -sd ';' <<<"$out" | sed 's/;/; /g'). Copy the files off first (menu 3 > backup, or menu 5 > rescue for a whole-disk copy with ddrescue), then replace the disk. Details: menu 5 > health."
+  else
+    ok "Disk $d: SMART reports no problems."
+  fi
+done
+
+if [ -n "$mp" ]; then
+  # 6. Fast Startup setting (the NTFS state above tells whether it is in effect now)
+  sys="$(ipath "$mp" 'Windows\System32\config\SYSTEM')"
+  if [ -n "$sys" ]; then
+    cur="$(hivexget "$sys" Select Current 2>/dev/null)"; cur="${cur:-1}"
+    hb="$(hivexget "$sys" "$(printf 'ControlSet%03d' "$cur")\\Control\\Session Manager\\Power" HiberbootEnabled 2>/dev/null)"
+    if [ "$hb" = 1 ]; then
+      note "Fast Startup is turned on. It is harmless on its own, but turning it off (menu 7 > scripts > win-fast-startup-off) makes repairs from this stick easier."
+    fi
+  fi
+  [ -n "$(ipath "$mp" 'hiberfil.sys')" ] && [ "${state:-}" = ok ] && \
+    note "hiberfil.sys exists, but Windows is not hibernated right now: nothing to do."
+
+  # 7. Stuck updates
+  if [ -n "$(ipath "$mp" 'Windows\WinSxS\pending.xml')" ]; then
+    prob 2 "Windows updates are stuck half-installed (Windows\\WinSxS\\pending.xml exists). That can cause an endless 'Working on updates' or 'Undoing changes' loop. Fix: menu 7 > scripts > win-update-unstick."
+  else
+    ok "No half-installed updates (no pending.xml)."
+  fi
+
+  # 8. Recent blue screens
+  bs="$(python3 /usr/local/lib/rescue/bsod.py --brief "$mp" 2>/dev/null)"
+  if [[ "$bs" == no\ blue* ]]; then
+    ok "Blue screens: $bs."
+  elif [ -n "$bs" ]; then
+    prob 2 "Blue screens: $bs. Full history: menu 3 > bsod."
+  fi
+
+  # 9. Free space on C:
+  read -r avail size < <(df -Pk "$mp" | awk 'NR==2{print $4, $2}')
+  if [ -n "$avail" ] && [ "$size" -gt 0 ]; then
+    gb="$(awk -v k="$avail" 'BEGIN{printf "%.1f", k/1048576}')"
+    if [ "$avail" -lt 2097152 ]; then
+      prob 2 "C: is almost full ($gb GB free). Windows needs a few GB to start and to install updates. Fix: menu 7 > scripts > win-clean-temp, or copy big files off with menu 3 > backup and delete them."
+    elif [ $((avail * 100 / size)) -lt 10 ]; then
+      prob 3 "C: is getting full ($gb GB free, under 10%). Fix: menu 7 > scripts > win-clean-temp."
+    else
+      ok "Free space on C: $gb GB."
+    fi
+  fi
+fi
+
+# Report, worst problem first
+rep="$(new_report whynoboot.txt "$mp")"
+{
+  echo "Why won't Windows start?  $(date '+%Y-%m-%d %H:%M')  partition $dev"
+  echo
+  if [ ${#problems[@]} -eq 0 ]; then
+    echo "No problems found. If Windows still does not start, run 'Startup Repair' from the Windows"
+    echo "installer, and look at the blue screen history (menu 3 > bsod)."
+  else
+    echo "PROBLEMS, worst first:"
+    n=0
+    while IFS='|' read -r _ text; do
+      n=$((n+1)); printf '%2d. %s\n' "$n" "$text" | fold -s -w 100 | sed '2,$s/^/    /'
+    done < <(printf '%s\n' "${problems[@]}" | sort -t'|' -s -k1,1n)
+  fi
+  if [ ${#notes[@]} -gt 0 ]; then
+    echo; echo "Notes:"
+    printf '  - %s\n' "${notes[@]}" | fold -s -w 100 | sed '/^  - /!s/^/    /'
+  fi
+  if [ ${#oks[@]} -gt 0 ]; then
+    echo; echo "Checked and OK:"
+    printf '  - %s\n' "${oks[@]}"
+  fi
+  echo; echo "Nothing was changed on this PC."
+} | tee "$rep"
+echo; echo "Saved: $rep"
