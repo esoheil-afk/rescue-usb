@@ -78,7 +78,11 @@ pass "boot menu theme present"
 # Adwaita or /usr/share/pixmaps, or an absolute path inside the image.
 icons="$(sed -nE 's#^squashfs-root/usr/share/icons/(Papirus|Papirus-Dark|hicolor|Adwaita)/[^/]+/[^/]+/([^/]+)\.(svg|png)$#\2#p;
                   s#^squashfs-root/usr/share/pixmaps/([^/]+)\.(svg|png|xpm)$#\1#p' <<<"$ls" | sort -u)"
-has_icon() { [[ "$1" == /* ]] && { [[ "$ls" == *"squashfs-root$1"$'\n'* ]]; return; }; grep -qxF "$1" <<<"$icons"; }
+has_icon() {  # a name, an absolute path, or a file name with extension in /usr/share/pixmaps
+  [[ "$1" == /* ]] && { [[ "$ls" == *"squashfs-root$1"$'\n'* ]]; return; }
+  [[ "$1" == *.* ]] && [[ "$ls" == *"squashfs-root/usr/share/pixmaps/$1"$'\n'* ]] && return 0
+  grep -qxF "$1" <<<"$icons"
+}
 unsquashfs -o $((lba * 2048)) -q -n -d "$T/apps" "$ISO" usr/share/applications usr/local/lib/rescue/center-tiles.tsv \
   usr/local/bin/rescue-center >/dev/null 2>&1 || fail "could not read the app launchers from the ISO"
 missing=()
