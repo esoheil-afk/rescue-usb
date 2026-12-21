@@ -1,74 +1,76 @@
 # Tiles of the Rescue Center (rescue-center). One tile per line, TAB-separated:
-# category  menu  entry  kind  icon  title  description
+# category  menu  entry  kind  icon  title  description  risk
 # menu/entry: the text menu entry the tile runs (rescue --run <menu> <entry>), so both menus run the
 #   same commands. "-" in menu means the entry is a plain command run as the desktop user.
 # kind: term = in a terminal window that waits for Enter at the end; gui = a window of its own.
 # icon: a Papirus icon name. linux/test/check-menus.sh checks entries; smoke-test.sh checks icons.
-start	main	selftest	term	utilities-system-monitor	Self-test	Check what works on this PC and save a report for help
-start	windows	whynoboot	term	dialog-question	Why won't Windows start?	Read-only check of boot files, disk, updates and crashes
-start	main	detect	term	drive-harddisk-system	Find disks and systems	List the disks and the Windows or Linux installed on them
-start	malware	quick	term	security-high	Quick malware scan	Startup items, user profiles and temp folders
-start	windows	backup	term	deja-dup	Rescue user files	Copy Desktop, Documents, Pictures and more to a drive
-start	-	reports	gui	folder-documents	Reports	Open the folder with this session's reports
-windows	windows	whynoboot	term	dialog-question	Why won't Windows start?	Read-only check of boot files, disk, updates and crashes
-windows	windows	bitlocker	term	dialog-password	Unlock BitLocker	Open an encrypted Windows drive with its recovery key
-windows	windows	password	term	preferences-desktop-user-password	Reset a password	Clear or unlock a local Windows account
-windows	windows	boot	term	grub-customizer	Repair Windows boot	Check and restore the Windows UEFI boot files
-windows	windows	pevm	term	qemu	Windows PE in a window	Run SFC, DISM and chkdsk without rebooting
-windows	windows	backup	term	deja-dup	Rescue user files	Copy Desktop, Documents, Pictures and more to a drive
-windows	windows	key	term	kwalletmanager	Product key	Show the Windows key in the firmware and the installed one
-windows	windows	bsod	term	dialog-warning	Blue screen history	Stop codes from crash dumps, with likely causes
-windows	windows	drivers	term	jockey	Back up drivers	Save the installed drivers before a reinstall
-windows	windows	regbak	term	kbackup	Back up the registry	Copy all registry files to the stick
-windows	windows	registry	term	regedit	Registry editor	Browse and edit the offline registry (text mode)
-malware	malware	update	term	system-software-update	Update virus signatures	ClamAV signatures and YARA rules (needs internet)
-malware	malware	quick	term	security-high	Quick scan	Startup items, user profiles and temp folders
-malware	malware	full	term	security-medium	Full scan	Every file on a partition (ClamAV and YARA)
-malware	malware	restore	term	cronopete_restore	Restore from quarantine	Put back files a scan moved away
-malware	malware	autoruns	term	gnome-logs	Startup items report	What starts with Windows, with suspicious entries flagged
-malware	malware	hashes	term	web-browser	Look up files online	Check startup files by hash (VirusTotal, CIRCL)
-malware	malware	linux	term	gufw	Linux rootkit check	Rootkits, hidden users, odd services and changed programs
-malware	malware	clamtk	gui	clamtk	ClamTk	Virus scanner with a window
-disks	disk	health	term	drive-harddisk	Disk health	SMART and NVMe check of every disk, in plain words
-disks	disk	surface	term	baobab	Surface scan	Find bad or slow areas on a disk (read-only)
-disks	disk	gparted	gui	gparted	Partition editor	Resize, move and create partitions (GParted)
-disks	disk	disks	gui	gnome-disks	Disks	Disk images, benchmarks and SMART (GNOME Disks)
-disks	disk	clone	term	drive-harddisk	Clone or image a disk	Copy a whole disk or save it as an image (Clonezilla)
-disks	disk	rescue	term	drive-harddisk	Copy a failing disk	Save what can be read before it dies (ddrescue)
-disks	disk	testdisk	term	system-file-manager	Recover partitions	Find lost partitions and fix boot sectors (TestDisk)
-disks	disk	photorec	term	folder-documents	Recover deleted files	Photos, documents and more (PhotoRec)
-disks	disk	find	gui	catfish	Find files	Search files by name, instantly (FSearch)
-disks	disk	usage	term	baobab	What fills the disk	Folder sizes on a partition (ncdu)
-disks	disk	wipe	term	shredder	Erase a disk	Securely wipe a disk: destroys all its data (nwipe)
-linux	linux	chroot	term	utilities-terminal	Shell in installed Linux	Work inside the installed system (packages, users)
-linux	linux	grub	term	grub-customizer	Repair Linux boot	Reinstall GRUB and rebuild the initramfs automatically
-linux	linux	fsck	term	drive-harddisk	Check a file system	Find and repair file system errors
-linux	linux	unlock	term	dialog-password	Unlock LUKS, LVM, RAID	Open encrypted and combined disks
-linux	linux	backup	term	deja-dup	Back up /home and /etc	Copy user files and settings to another drive
-hardware	hw	summary	term	computer	System summary	Processor, memory, disks, graphics and network at a glance
-hardware	hw	report	term	lshw	Save hardware report	Full hardware details, saved to the stick
-hardware	hw	sensors	term	psensor	Temperatures and fans	Current sensor readings
-hardware	hw	burnin	term	utilities-system-monitor	Burn-in test	Load processor, memory and graphics, then PASS or FAIL
-hardware	hw	bench	term	gnome-system-monitor	Benchmark	Speed scores for processor, memory, disk and graphics
-hardware	hw	stui	term	utilities-system-monitor	Live processor graphs	Load, clock speed and temperature (s-tui)
-hardware	hw	cpu	term	utilities-system-monitor	Processor stress test	10 minutes of full load while you watch the temperatures
-hardware	hw	ram	term	hwinfo	Memory test	Quick test here; the full test is Memtest86+ at boot
-hardware	hw	gui	gui	hardinfo	Hardware details	HardInfo2 or CPU-X
-hardware	hw	screen	gui	preferences-desktop-display	Monitor test	Dead pixels and backlight bleed
-hardware	hw	keys	gui	preferences-desktop-keyboard	Keyboard test	Press every key and see which ones work
-network	network	wifi	term	network-wireless	Connect to a network	Wi-Fi, wired or mobile (the icon at the top right works too)
-network	network	status	term	preferences-system-network	Network status	Interfaces, addresses and drivers
-network	network	drivers	term	jockey	Missing network drivers	Network cards that have no working driver
-network	network	speed	term	network-wireless	Speed test	Measure the internet speed
-network	network	scan	term	nmap	Devices on this network	Who else is on the local network
-network	network	rustdesk	gui	rustdesk	Remote help (RustDesk)	Let a helper see this screen (downloads on first use)
-network	network	vnc	term	tigervnc	Share this screen (VNC)	Remote help over the local network
-network	network	ssh	term	utilities-terminal	SSH server	Remote command line over the network
-network	online	browser	gui	falkon	Web browser	Falkon
-network	online	brave	term	brave-browser	Brave browser	Downloads on first use (about 120 MB)
-network	online	scripts	term	web-browser	Online scripts	Fixes from the signed online toolbox, checked before they run
-network	online	extras	term	download	Download extra tools	RustDesk, Kubernetes tools, malware rules and more
-more	main	editor	gui	accessories-text-editor	Text editor	Notepad Next, like Notepad++
-more	-	toolkit	gui	utilities-terminal	Text menu	The classic Rescue Toolkit menu, in a terminal
-more	main	k8s	term	helm	Kubernetes and cloud shell	kubectl, k9s, helm, ssh, rclone
-more	online	netboot	term	system-reboot	Boot more tools online	How to use netboot.xyz from this stick
+# risk: "erase" for tools that can erase data on a disk (amber text; the Rescue Center asks first and
+#   Enter in the search box only selects them), else "-". check-menus.sh knows which entries need it.
+start	main	selftest	term	utilities-system-monitor	Self-test	Check what works on this PC and save a report for help	-
+start	windows	whynoboot	term	dialog-question	Why won't Windows start?	Read-only check of boot files, disk, updates and crashes	-
+start	main	detect	term	drive-harddisk-system	Find disks and systems	List the disks and the Windows or Linux installed on them	-
+start	malware	quick	term	security-high	Quick malware scan	Startup items, user profiles and temp folders	-
+start	windows	backup	term	deja-dup	Rescue user files	Copy Desktop, Documents, Pictures and more to a drive	-
+start	-	reports	gui	folder-documents	Reports	Open the folder with this session's reports	-
+windows	windows	whynoboot	term	dialog-question	Why won't Windows start?	Read-only check of boot files, disk, updates and crashes	-
+windows	windows	bitlocker	term	dialog-password	Unlock BitLocker	Open an encrypted Windows drive with its recovery key	-
+windows	windows	password	term	preferences-desktop-user-password	Reset a password	Clear or unlock a local Windows account	-
+windows	windows	boot	term	grub-customizer	Repair Windows boot	Check and restore the Windows UEFI boot files	-
+windows	windows	pevm	term	qemu	Windows PE in a window	Run SFC, DISM and chkdsk without rebooting	-
+windows	windows	backup	term	deja-dup	Rescue user files	Copy Desktop, Documents, Pictures and more to a drive	-
+windows	windows	key	term	kwalletmanager	Product key	Show the Windows key in the firmware and the installed one	-
+windows	windows	bsod	term	dialog-warning	Blue screen history	Stop codes from crash dumps, with likely causes	-
+windows	windows	drivers	term	jockey	Back up drivers	Save the installed drivers before a reinstall	-
+windows	windows	regbak	term	kbackup	Back up the registry	Copy all registry files to the stick	-
+windows	windows	registry	term	regedit	Registry editor	Browse and edit the offline registry (text mode)	-
+malware	malware	update	term	system-software-update	Update virus signatures	ClamAV signatures and YARA rules (needs internet)	-
+malware	malware	quick	term	security-high	Quick scan	Startup items, user profiles and temp folders	-
+malware	malware	full	term	security-medium	Full scan	Every file on a partition (ClamAV and YARA)	-
+malware	malware	restore	term	cronopete_restore	Restore from quarantine	Put back files a scan moved away	-
+malware	malware	autoruns	term	gnome-logs	Startup items report	What starts with Windows, with suspicious entries flagged	-
+malware	malware	hashes	term	web-browser	Look up files online	Check startup files by hash (VirusTotal, CIRCL)	-
+malware	malware	linux	term	gufw	Linux rootkit check	Rootkits, hidden users, odd services and changed programs	-
+malware	malware	clamtk	gui	clamtk	ClamTk	Virus scanner with a window	-
+disks	disk	health	term	drive-harddisk	Disk health	SMART and NVMe check of every disk, in plain words	-
+disks	disk	surface	term	baobab	Surface scan	Find bad or slow areas on a disk (read-only)	-
+disks	disk	gparted	gui	gparted	Partition editor	Resize, move and delete partitions: a mistake can erase data (GParted)	erase
+disks	disk	disks	gui	gnome-disks	Disks	Format disks, make images, read SMART: formatting erases data (GNOME Disks)	erase
+disks	disk	clone	term	drive-harddisk	Clone or image a disk	Copy a whole disk or save an image: overwrites the target disk (Clonezilla)	erase
+disks	disk	rescue	term	drive-harddisk	Copy a failing disk	Save what can be read before it dies (ddrescue)	-
+disks	disk	testdisk	term	system-file-manager	Recover partitions	Find lost partitions and fix boot sectors: writes to the disk (TestDisk)	erase
+disks	disk	photorec	term	folder-documents	Recover deleted files	Photos, documents and more (PhotoRec)	-
+disks	disk	find	gui	catfish	Find files	Search files by name, instantly (FSearch)	-
+disks	disk	usage	term	baobab	What fills the disk	Folder sizes on a partition (ncdu)	-
+disks	disk	wipe	term	shredder	Erase a disk	Securely wipe a disk: destroys all its data (nwipe)	erase
+linux	linux	chroot	term	utilities-terminal	Shell in installed Linux	Work inside the installed system (packages, users)	-
+linux	linux	grub	term	grub-customizer	Repair Linux boot	Reinstall GRUB and rebuild the initramfs automatically	-
+linux	linux	fsck	term	drive-harddisk	Check a file system	Find and repair file system errors	-
+linux	linux	unlock	term	dialog-password	Unlock LUKS, LVM, RAID	Open encrypted and combined disks	-
+linux	linux	backup	term	deja-dup	Back up /home and /etc	Copy user files and settings to another drive	-
+hardware	hw	summary	term	computer	System summary	Processor, memory, disks, graphics and network at a glance	-
+hardware	hw	report	term	lshw	Save hardware report	Full hardware details, saved to the stick	-
+hardware	hw	sensors	term	psensor	Temperatures and fans	Current sensor readings	-
+hardware	hw	burnin	term	utilities-system-monitor	Burn-in test	Load processor, memory and graphics, then PASS or FAIL	-
+hardware	hw	bench	term	gnome-system-monitor	Benchmark	Speed scores for processor, memory, disk and graphics	-
+hardware	hw	stui	term	utilities-system-monitor	Live processor graphs	Load, clock speed and temperature (s-tui)	-
+hardware	hw	cpu	term	utilities-system-monitor	Processor stress test	10 minutes of full load while you watch the temperatures	-
+hardware	hw	ram	term	hwinfo	Memory test	Quick test here; the full test is Memtest86+ at boot	-
+hardware	hw	gui	gui	hardinfo	Hardware details	HardInfo2 or CPU-X	-
+hardware	hw	screen	gui	preferences-desktop-display	Monitor test	Dead pixels and backlight bleed	-
+hardware	hw	keys	gui	preferences-desktop-keyboard	Keyboard test	Press every key and see which ones work	-
+network	network	wifi	term	network-wireless	Connect to a network	Wi-Fi, wired or mobile (the icon at the top right works too)	-
+network	network	status	term	preferences-system-network	Network status	Interfaces, addresses and drivers	-
+network	network	drivers	term	jockey	Missing network drivers	Network cards that have no working driver	-
+network	network	speed	term	network-wireless	Speed test	Measure the internet speed	-
+network	network	scan	term	nmap	Devices on this network	Who else is on the local network	-
+network	network	rustdesk	gui	rustdesk	Remote help (RustDesk)	Let a helper see this screen (downloads on first use)	-
+network	network	vnc	term	tigervnc	Share this screen (VNC)	Remote help over the local network	-
+network	network	ssh	term	utilities-terminal	SSH server	Remote command line over the network	-
+network	online	browser	gui	falkon	Web browser	Falkon	-
+network	online	brave	term	brave-browser	Brave browser	Downloads on first use (about 120 MB)	-
+network	online	scripts	term	web-browser	Online scripts	Fixes from the signed online toolbox, checked before they run	-
+network	online	extras	term	download	Download extra tools	RustDesk, Kubernetes tools, malware rules and more	-
+more	main	editor	gui	accessories-text-editor	Text editor	Notepad Next, like Notepad++	-
+more	-	toolkit	gui	utilities-terminal	Text menu	The classic Rescue Toolkit menu, in a terminal	-
+more	main	k8s	term	helm	Kubernetes and cloud shell	kubectl, k9s, helm, ssh, rclone	-
+more	online	netboot	term	system-reboot	Boot more tools online	How to use netboot.xyz from this stick	-

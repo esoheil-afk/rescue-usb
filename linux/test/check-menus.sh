@@ -13,9 +13,21 @@ entries="$(awk '/^act_[a-z]+\(\)/ { m = substr($1, 5); sub(/\(\)$/, "", m); next
                 /^}/ { m = "" }
                 m && /^    [A-Za-z0-9|]+\)/ { t = $1; sub(/\).*/, "", t); n = split(t, a, "|"); for (i = 1; i <= n; i++) print m, a[i] }' "$menu")"
 plain="$(sed -n 's/^    "\([a-z]*\)": \[.*/\1/p' "$center")"
+# Text-menu entries that can erase data on a disk: their tiles must say risk "erase", so the Rescue
+# Center asks before starting them and Enter in the search box never starts them directly.
+erase_entries="disk wipe
+disk gparted
+disk disks
+disk clone
+disk testdisk"
 
-while IFS=$'\t' read -r cat m e kind icon title desc; do
+while IFS=$'\t' read -r cat m e kind icon title desc risk extra; do
   [[ -z "$cat" || "$cat" == \#* ]] && continue
+  [[ -z "$extra" ]] || { echo "FAIL: tile $m/$e has more than 8 columns"; fail=1; }
+  [[ "$risk" == - || "$risk" == erase ]] || { echo "FAIL: tile $m/$e: risk '$risk' (use - or erase)"; fail=1; }
+  if grep -qx -- "$m $e" <<<"$erase_entries" && [ "$risk" != erase ]; then
+    echo "FAIL: tile '$title' can erase data but is not marked 'erase'"; fail=1
+  fi
   [[ -n "$desc" && -n "$title" && -n "$icon" ]] || { echo "FAIL: tile $m/$e has empty fields"; fail=1; }
   [[ "$kind" == term || "$kind" == gui ]] || { echo "FAIL: tile $m/$e: kind '$kind'"; fail=1; }
   grep -q "(\"$cat\"," "$center" || { echo "FAIL: tile $m/$e: unknown category $cat"; fail=1; }

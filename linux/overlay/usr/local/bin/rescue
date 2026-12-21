@@ -144,7 +144,14 @@ act_disk() {  # act_disk <tag>: one entry of the disk menu (also used by rescue 
     rescue) run rescue-ddrescue ;;
     testdisk) run testdisk /log ;;
     photorec) run photorec /log ;;
-    wipe) # Never offer the rescue stick itself.
+    wipe) # nwipe itself only needs Space and Shift+S, so ask first. Never offer the rescue stick itself.
+          wt --title "Erase a disk" --defaultno --scrolltext --yes-button "Continue" --no-button "Cancel" --yesno \
+"nwipe ERASES EVERYTHING on the disks you select. There is no undo and no recovery afterwards.
+In nwipe: Space selects a disk, Shift+S starts, Ctrl+C quits without erasing.
+The rescue stick is left out of nwipe's list. Continue?
+
+Disks in this PC:
+$(lsblk -dpno NAME,SIZE,TYPE,MODEL 2>/dev/null | awk '$3 == "disk" && $1 !~ /zram/ { $3 = ""; print "  " $0 }')" 20 76 || return 0
           ex="$(stick_disks | paste -sd, -)"
           run nwipe ${ex:+--exclude="$ex"} ;;
     usage) d=$(pick_part "Partition to analyse") && mp=$(mount_part "$d" ro) && ncdu -x "$mp" ;;

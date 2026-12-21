@@ -34,7 +34,9 @@ give Windows commands for PowerShell (not cmd syntax), and put steps in numbered
   tiles are listed in `usr/local/lib/rescue/center-tiles.tsv`, and each one runs `rescue --run`
   (in `rescue-term` for terminal tools), so the two menus never run different commands. Add a tool
   to the text menu first, then give it a tile; `linux/test/check-menus.sh` checks they agree, and the
-  smoke test checks every tile and app launcher has its icon.
+  smoke test checks every tile and app launcher has its icon. Tiles of tools that can erase data
+  carry risk `erase` (8th column): amber, a confirmation in the window, and Enter in the search box
+  never starts them; `check-menus.sh` has the list of such entries and fails if one is not marked.
 - The stick is found by the marker file `RESCUE-USB.tag` in its root (`report_dir` in `common.sh`).
   Reports go to `<stick>/Rescue-Reports/<date_HHMM>-<PC name>/` (one per session), else `/var/tmp/rescue-reports`.
 - `rescue-selftest` checks everything and writes `selftest.txt`: ask the owner for it first when
@@ -240,7 +242,10 @@ with KVM, desktop in 20 s): the owner tests the items above with this ISO.
    screen (1366x768) and on a 4K screen with scaling.
 2. A terminal tile (e.g. Disk health) opens its terminal window and asks for no password; a window
    tile (GParted, ClamTk, Notepad Next) opens without a terminal.
-3. Type-to-search and Enter; the mouse; Tab between tiles.
+3. Type-to-search and Enter; the mouse; Tab between tiles. The amber tiles (Erase a disk, Partition
+   editor, Disks, Clone, Recover partitions): Enter in the search box only selects them; a click
+   shows "Are you sure?" with the PC's real disks (and marks the stick), where Enter and Escape
+   cancel. Erase a disk asks once more in the terminal before nwipe opens.
 4. The boot menu theme on real firmware, UEFI with Secure Boot (built-in font), UEFI without it and
    BIOS/CSM (DejaVu fonts): logo, green bar, countdown; and through Ventoy (which starts the
    ISO's own GRUB).

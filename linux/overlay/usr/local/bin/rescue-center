@@ -9,6 +9,7 @@ holds no repair logic. Tiles are listed in /usr/local/lib/rescue/center-tiles.ts
   rescue-center --check    list tiles whose icon the icon theme cannot find (exit 1 if any)
 """
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -35,6 +36,7 @@ PLAIN = {  # tiles with "-" as menu: commands run as the desktop user
     "toolkit": ["xfce4-terminal", "--geometry", "100x34", "--title", "Rescue Toolkit", "-x", "sudo", "rescue"],
 }
 ACCENT = "#77a95b"
+AMBER = "#e0a36a"  # tools that can erase data
 CSS = """
 window.rescue-center { background-color: #262a33; }
 .sidebar { background-color: #20232b; border-right: 1px solid #1a1d23; }
@@ -53,13 +55,14 @@ window.rescue-center { background-color: #262a33; }
 .tile:focus { border-color: ACCENT; }
 .tile .title { font-weight: bold; color: #eef1f5; font-size: 13.5px; }
 .tile .desc { color: #9aa2b1; font-size: 11.5px; }
-.tile .warn { color: #e0a36a; }
+.tile .warn { color: AMBER; }
+.tile.erase { border-left: 3px solid AMBER; }
 entry.search { border-radius: 18px; padding: 6px 14px; min-width: 320px; background-color: #1f232b;
   border: 1px solid #3a404c; color: #e8ecf2; }
 entry.search:focus { border-color: ACCENT; }
 .status { color: #8f97a6; padding: 8px 24px; border-top: 1px solid #1f232b; background-color: #23272f; }
 .status .ok { color: ACCENT; }
-""".replace("ACCENT", ACCENT)
+""".replace("ACCENT", ACCENT).replace("AMBER", AMBER)
 
 
 def load_tiles(path=TILES):
@@ -68,8 +71,9 @@ def load_tiles(path=TILES):
         for line in f:
             if not line.strip() or line.startswith("#"):
                 continue
-            cat, menu, entry, kind, icon, title, desc = line.rstrip("\n").split("\t")
-            tiles.append(dict(cat=cat, menu=menu, entry=entry, kind=kind, icon=icon, title=title, desc=desc))
+            cat, menu, entry, kind, icon, title, desc, risk = line.rstrip("\n").split("\t")
+            tiles.append(dict(cat=cat, menu=menu, entry=entry, kind=kind, icon=icon, title=title, desc=desc,
+                              erase=risk == "erase"))
     return tiles
 
 
@@ -144,7 +148,7 @@ class Center(Gtk.ApplicationWindow):
         self.search.get_style_context().add_class("search")
         self.search.set_valign(Gtk.Align.CENTER)
         self.search.connect("search-changed", lambda *_: self.refresh())
-        self.search.connect("activate", lambda *_: self.shown and self.launch(self.shown[0]))  # Enter: first match
+        self.search.connect("activate", lambda *_: self.enter_first())
         top.pack_end(self.search, False, False, 0)
         main.pack_start(top, False, False, 0)
 
@@ -216,9 +220,24 @@ class Center(Gtk.ApplicationWindow):
             shown = [t for t in self.tiles if t["cat"] == cid]
             self.heading.set_text(cat[1]); self.sub.set_text(cat[3])
         self.shown = shown
-        for t in shown:
-            self.flow.add(self.tile(t))
+        self.buttons = [self.tile(t) for t in shown]
+        for b in self.buttons:
+            self.flow.add(b)
         self.flow.show_all()
+
+    def enter_first(self):
+        """Enter in the search box starts the first match, except a tool that can erase data: that one
+        is only selected (focused), so it takes a deliberate click or second Enter, then the question."""
+        if not self.shown:
+            return
+        t = self.shown[0]
+        if t["erase"]:
+            self.buttons[0].grab_focus()
+            self.show_status(f"<span foreground='{AMBER}'>{GLib.markup_escape_text(t['title'])} can erase data, "
+                             "so Enter only selects it. Press Enter again or click it to continue.</span>")
+            GLib.timeout_add_seconds(8, self.show_status)
+            return
+        self.launch(t)
 
     def tile(self, t):
         b = Gtk.Button()
@@ -235,16 +254,41 @@ class Center(Gtk.ApplicationWindow):
         title.set_line_wrap(True); title.set_max_width_chars(24)
         desc = Gtk.Label(label=t["desc"], xalign=0)
         desc.get_style_context().add_class("desc")
-        if "destroys" in t["desc"].lower():
+        if t["erase"]:
             desc.get_style_context().add_class("warn")
+            b.get_style_context().add_class("erase")
         desc.set_line_wrap(True); desc.set_max_width_chars(24); desc.set_width_chars(24)
         text.pack_start(title, False, False, 0)
         text.pack_start(desc, False, False, 0)
         box.pack_start(text, True, True, 0)
         b.add(box)
         b.set_tooltip_text(t["desc"])
-        b.connect("clicked", lambda *_: self.launch(t))
+        b.connect("clicked", lambda *_: self.confirm_then_launch(t) if t["erase"] else self.launch(t))
         return b
+
+    def confirm_then_launch(self, t):
+        """Ask in the window itself before a tool that can erase data. The tool asks again inside."""
+        dlg = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.WARNING,
+                                buttons=Gtk.ButtonsType.NONE, text="Are you sure?")
+        dlg.get_style_context().add_class("erase-confirm")
+        dlg.format_secondary_markup(
+            f"<b>{GLib.markup_escape_text(t['title'])}</b> can erase data on the disk you choose in the next "
+            "step. Erased data cannot be brought back.\n\n"
+            f"Disks in this PC:\n{disk_list(self.stick)}\n\n"
+            "The tool shows the disk again and asks before it writes anything. "
+            "Make a backup first if the data matters.")
+        dlg.add_button("Cancel", Gtk.ResponseType.CANCEL)
+        go = dlg.add_button(f"Continue to {t['title']}", Gtk.ResponseType.OK)
+        go.get_style_context().add_class("destructive-action")
+        dlg.set_default_response(Gtk.ResponseType.CANCEL)  # Enter or Escape here means "no"
+        dlg.get_widget_for_response(Gtk.ResponseType.CANCEL).grab_focus()
+        answer = dlg.run()
+        dlg.destroy()
+        if answer == Gtk.ResponseType.OK:
+            self.launch(t)
+        else:
+            self.show_status("Cancelled: nothing was started.")
+            GLib.timeout_add_seconds(4, self.show_status)
 
     def launch(self, t):
         key = (t["menu"], t["entry"])
@@ -269,6 +313,34 @@ class Center(Gtk.ApplicationWindow):
             self.search.grab_focus_without_selecting()
             return self.search.handle_event(ev)  # type-to-search from anywhere in the window
         return False
+
+
+def disk_list(stick):
+    """One line per disk: name, size, model, and which one is the rescue stick (if known)."""
+    stick_disk = ""
+    if stick:
+        try:
+            src = subprocess.run(["findmnt", "-no", "SOURCE", "--target", stick],
+                                 capture_output=True, text=True, timeout=5).stdout.strip()
+            out = subprocess.run(["lsblk", "-sprno", "NAME,TYPE", src],
+                                 capture_output=True, text=True, timeout=5).stdout.split("\n")
+            stick_disk = next((l.split()[0] for l in out if l.endswith(" disk")), "")
+        except (OSError, subprocess.SubprocessError, IndexError):
+            pass
+    lines = []
+    try:  # -P: KEY="value" pairs, so empty columns (no model, no transport) cannot shift the others
+        out = subprocess.run(["lsblk", "-dpnP", "-o", "NAME,SIZE,TYPE,TRAN,MODEL"],
+                             capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        out = ""
+    for l in out.splitlines():
+        d = dict(re.findall(r'(\w+)="([^"]*)"', l))
+        if d.get("TYPE") != "disk" or d.get("NAME", "").startswith(("/dev/zram", "/dev/loop")):
+            continue
+        what = " ".join(x for x in (d.get("MODEL", "").strip(), d.get("TRAN", "").upper()) if x)
+        note = "   (this rescue stick)" if d["NAME"] == stick_disk else ""
+        lines.append("  •  " + GLib.markup_escape_text(f"{d['NAME']}   {d.get('SIZE', '')}   {what}{note}"))
+    return "\n".join(lines) or "  (no disks found)"
 
 
 def read(path, default):
