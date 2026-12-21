@@ -118,6 +118,9 @@ rkhunter, unhide, lynis, Wireshark, nmap. Next, in priority order:
 
 ## 4. Bigger features
 
+- [x] Windows PE in a VM (`rescue-winpe-vm`, Dec 2026): SFC/DISM/chkdsk without a reboot. Needs the
+  real-hardware checks in CLAUDE.md's hardware test checklist
+
 - [ ] Ventoy persistence file, so Wi-Fi passwords and settings survive a reboot
 - [ ] Graphical launcher (yad) alongside the text menu, for people who prefer clicking
 - [ ] "Send report" button: upload the self-test report as a GitHub Issue (needs a token; opt-in)

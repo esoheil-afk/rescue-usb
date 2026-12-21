@@ -39,6 +39,8 @@ minisign chntpw libhivex-bin libwin-hivex-perl python3-hivex debsums regripper d
 # --- Disks, partitions, file systems ------------------------------------------
 gparted gnome-disk-utility parted gdisk fdisk dosfstools exfatprogs mtools btrfs-progs xfsprogs e2fsprogs f2fs-tools
 hfsprogs jfsutils zfsutils-linux lvm2 mdadm cryptsetup kpartx squashfs-tools qemu-utils
+# Windows PE in a VM (rescue-winpe-vm): QEMU/KVM with UEFI firmware and its window; about 20 MB in the ISO
+qemu-system-x86 ovmf-generic qemu-system-gui
 smartmontools gsmartcontrol nvme-cli hdparm sdparm baobab ncdu qdirstat nwipe
 
 # --- Backup, imaging, recovery, forensics --------------------------------------

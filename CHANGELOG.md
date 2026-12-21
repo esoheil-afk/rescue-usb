@@ -27,6 +27,15 @@ Tools to match Hiren's BootCD PE v2.0.0 (see [docs/HIRENS-COMPARISON.md](docs/HI
   BitLocker, the EFI partition and Windows boot files, firmware boot entries, disk health, an
   unclean or hibernated NTFS, stuck updates, recent blue screens and free space on C:, worst
   problem first, each with the menu tool that fixes it
+- **Run Windows PE in a VM** (menu 3, `rescue-winpe-vm`): starts the PhoenixPE ISO from the stick
+  in a window (QEMU/KVM with UEFI) with the PC's Windows disk attached, so SFC, DISM and `chkdsk /f`
+  run without rebooting. Internet goes through Linux, so Windows PE needs no Wi-Fi driver. A Windows
+  installer ISO on the stick can be attached as the source DISM /RestoreHealth needs. On-screen help
+  gives the exact commands. Safety: it checks VT-x/AMD-V and memory, refuses the stick's own disk, a
+  hibernated Windows and Fast Startup, unmounts the whole disk and hides it from the desktop while the
+  VM runs, attaches the ISOs read-only, and says the work is done only after the VM shut down and
+  everything is written. Adds QEMU and UEFI firmware for VMs (about 20 MB)
+- The self-test shows whether hardware virtualization (VT-x / AMD-V) is on
 - Boot menu > More tools > **Check this stick for errors**: checks every file on the stick against
   its checksum list and says what to do if something is damaged. The self-test also shows the
   result of the background check casper runs after every boot

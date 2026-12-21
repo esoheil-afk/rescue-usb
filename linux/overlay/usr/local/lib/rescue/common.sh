@@ -168,6 +168,17 @@ ntfs_state() {
 # (Programs started with a plain "&" print their warnings over the text menus.)
 #   gui <cmd...>       as the desktop user, with that user's session bus (needed by Falkon, Disks, ClamTk)
 #   gui_root <cmd...>  as root on the same display (GParted)
+# fast_startup <Windows root>: "on", "off" or "unknown" (HiberbootEnabled in the control set Windows
+# uses). "on" means a normal shut-down leaves the disk hibernated, so changes made from elsewhere can
+# be lost or corrupt the disk when Windows starts again.
+fast_startup() {
+  local sys cur hb
+  sys="$(ipath "$1" 'Windows\System32\config\SYSTEM')" || { echo unknown; return; }
+  cur="$(hivexget "$sys" Select Current 2>/dev/null)"; [[ "$cur" =~ ^[0-9]+$ ]] || cur=1
+  hb="$(hivexget "$sys" "$(printf 'ControlSet%03d' "$cur")\\Control\\Session Manager\\Power" HiberbootEnabled 2>/dev/null)"
+  case "$hb" in 1) echo on ;; 0) echo off ;; *) echo unknown ;; esac
+}
+
 # battery_health: one line per laptop battery, "<wear %>|<plain-English summary>" (wear -1 if unknown),
 # from /sys/class/power_supply. Wear = how much of the design capacity is lost. No output: no battery.
 battery_health() {

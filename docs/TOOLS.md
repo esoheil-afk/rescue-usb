@@ -55,7 +55,9 @@ pick a drive, see deleted files with their recovery chances, tick and restore.
 | ★ **rescue-backup** | Copies Desktop, Documents, Pictures, OneDrive, bookmarks of every browser profile... off a PC that won't boot; lists files that failed and OneDrive online-only files it could not copy | Windows Easy Transfer, manual copy |
 | ★ Online scripts | Fix stuck updates, turn off Fast Startup, clean temp files, Windows inventory report ([list](../scripts/README.md)) | Hiren's utilities |
 
-For SFC, DISM and chkdsk, boot the Windows PE image from the same stick ([windows/](../windows/README.md)).
+| ★ **Windows PE in a VM** (`rescue-winpe-vm`) | Starts the PhoenixPE ISO from the stick in a virtual machine (QEMU/KVM, UEFI) with this PC's Windows disk attached, so SFC, DISM and `chkdsk /f` run without rebooting. Internet through Linux. Refuses a hibernated Windows or one with Fast Startup on, hides the disk from Linux while the VM runs, and writes nothing until the VM has shut down cleanly | Booting Windows PE |
+
+For SFC, DISM and chkdsk you can also boot the Windows PE image from the same stick ([windows/](../windows/README.md)).
 
 ## Linux repair
 

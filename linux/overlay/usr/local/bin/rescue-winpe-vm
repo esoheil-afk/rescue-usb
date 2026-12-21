@@ -1,0 +1,416 @@
+#!/usr/bin/env bash
+# Run Windows PE (PhoenixPE) in a QEMU/KVM virtual machine with this PC's Windows disk attached,
+# so SFC, DISM and chkdsk can repair the offline Windows without rebooting.
+#
+# Safety: refuses the rescue stick's disk, a hibernated Windows or one with Fast Startup on;
+# unmounts every partition of the disk and refuses if anything is still in use; hides the disk
+# from udisks/desktop auto-mounting for the whole session (temporary udev rule, removed on any
+# exit); attaches the disk raw with cache=none (writethrough if O_DIRECT is not possible) and the
+# ISOs read-only; waits for QEMU, syncs, and says plainly if the VM did not shut down normally.
+source /usr/local/lib/rescue/common.sh
+
+OVMF_CODE=/usr/share/OVMF/OVMF_CODE_4M.fd
+OVMF_VARS=/usr/share/OVMF/OVMF_VARS_4M.fd
+RULE=/run/udev/rules.d/90-rescue-winpe-vm.rules
+# Test hooks (sandboxes without KVM); not for normal use.
+CPUINFO="${RESCUE_CPUINFO:-/proc/cpuinfo}"
+KVM_DEV="${RESCUE_KVM_DEV:-/dev/kvm}"
+MEMINFO="${RESCUE_MEMINFO:-/proc/meminfo}"
+ACCEL="${RESCUE_PEVM_ACCEL:-kvm}"
+
+# --- Checks --------------------------------------------------------------------------------------
+
+bios_virt_help() {
+  local v="$1" name where
+  if [ "$v" = AuthenticAMD ]; then name="SVM Mode (also called AMD-V or AMD Virtualization)"
+  else name="Intel Virtualization Technology (also called VT-x or Intel VT)"; fi
+  where="usually under Advanced > CPU Configuration, or Security > Virtualization on HP and Lenovo"
+  cat <<EOF
+How to switch it on:
+  1. Restart the PC and open the BIOS/UEFI setup: on the Rescue Linux boot menu choose
+     More tools > UEFI firmware settings, or press the setup key at power-on (often F2, Del,
+     F10 or Esc).
+  2. Find "$name",
+     $where.
+  3. Set it to Enabled, save with F10, and boot this stick again.
+This setting is safe to leave on; Windows itself uses it for some security features.
+EOF
+}
+
+# virt_check: 0 if KVM is usable; otherwise prints why (and how to fix it) and returns 1.
+virt_check() {
+  local vendor flag log
+  [ "$ACCEL" = tcg ] && return 0
+  [ -c "$KVM_DEV" ] && return 0
+  vendor="$(awk -F': ' '/^vendor_id/{print $2; exit}' "$CPUINFO")"
+  if [ "$KVM_DEV" = /dev/kvm ]; then
+    case "$vendor" in GenuineIntel) modprobe kvm_intel 2>/dev/null ;; AuthenticAMD) modprobe kvm_amd 2>/dev/null ;; esac
+    [ -c /dev/kvm ] && return 0
+  fi
+  flag="$(grep -m1 -owE 'vmx|svm' "$CPUINFO")"
+  log="$(virt_log)"
+  if grep -qw hypervisor "$CPUINFO" && [ -z "$flag" ]; then
+    echo "Rescue Linux is itself running inside a virtual machine that does not pass virtualization"
+    echo "through, so it cannot start another one. Boot the stick on the real PC instead."
+  elif [[ "${log,,}" == *"disabled by bios"* || "${log,,}" == *"disabled (by bios)"* || -n "$flag" ]]; then
+    echo "This processor can run virtual machines, but the feature is switched OFF in the BIOS."
+    echo
+    bios_virt_help "$vendor"
+  else
+    echo "Hardware virtualization is not available. Either it is switched off in the BIOS (Intel"
+    echo "processors then hide it completely), or this processor does not have it (rare on PCs"
+    echo "made in the last 10 years)."
+    echo
+    bios_virt_help "$vendor"
+    echo "If the BIOS has no such setting, boot Windows PE from the Ventoy menu instead."
+  fi
+  return 1
+}
+virt_log() { dmesg 2>/dev/null | grep -iE 'kvm|vmx|svm' | tail -5; }
+
+# ram_plan: prints the VM memory in MB, or explains and returns 1.
+ram_plan() {
+  local total avail vm
+  total=$(awk '/^MemTotal/{print int($2/1024)}' "$MEMINFO")
+  avail=$(awk '/^MemAvailable/{print int($2/1024)}' "$MEMINFO")
+  vm=$(( avail - 1024 )); [ "$vm" -gt 4096 ] && vm=4096
+  vm=$(( vm / 256 * 256 ))
+  if [ "$vm" -lt 2048 ]; then
+    echo "Not enough free memory: Windows PE needs 2 GB in the VM and Linux keeps 1 GB, but only" >&2
+    echo "$avail MB of $total MB is free. Close other programs, or do not use 'copy to RAM' at boot." >&2
+    return 1
+  fi
+  echo "$vm"
+}
+
+# pick_iso <dialog text> <find args...>: choose one ISO on the stick (newest first).
+pick_iso() {
+  local text="$1" s args=() f; shift
+  s="$(stick_dir)"; [ -n "$s" ] || return 1
+  while IFS= read -r f; do args+=("$f" "$(du -h "$f" | cut -f1)"); done < <(
+    find "$s" -maxdepth 2 -type f "$@" ! -path '*/ventoy/*' -printf '%T@ %p\n' 2>/dev/null | sort -rn | cut -d' ' -f2-)
+  [ ${#args[@]} -gt 0 ] || return 1
+  if [ ${#args[@]} -eq 2 ]; then echo "${args[0]}"; return; fi
+  whiptail --title "$RESCUE_TITLE" --menu "$text" 20 78 8 "${args[@]}" 3>&1 1>&2 2>&3
+}
+
+# disk_nodes <disk>: the disk, its partitions and anything stacked on them (dm, md...).
+disk_nodes() { lsblk -rpno NAME "$1" 2>/dev/null | awk '!seen[$0]++'; }
+
+# in_use <disk>: prints one line per thing still using the disk; nothing means free.
+in_use() {
+  local n mp k
+  while read -r n; do
+    while read -r mp; do [ -n "$mp" ] && echo "$n is mounted on $mp"; done < <(findmnt -rno TARGET -S "$n" 2>/dev/null)
+    awk -v d="$n" '$1==d{print d " is in use as swap"}' /proc/swaps
+    k="$(basename "$(readlink -f "$n")")"
+    for h in /sys/class/block/"$k"/holders/*; do [ -e "$h" ] && echo "$n is held by /dev/$(basename "$h")"; done
+    # A program with the device itself open (e.g. an NTFS driver still running after its mount
+    # point was detached) would write to the disk at the same time as the VM.
+    for p in $(fuser "$n" 2>/dev/null); do echo "$n is open in process $p ($(ps -o comm= -p "$p"))"; done
+  done < <(disk_nodes "$1")
+}
+
+# free_disk <disk> [keep-unlocked]: unmount everything on it; lock BitLocker drives unlocked by
+# rescue-bitlocker (unless keep-unlocked: the hibernation check reads through them first).
+free_disk() {
+  local n t mp keep="${2:-}"
+  while read -r n t; do
+    while read -r mp; do [ -n "$mp" ] && { if umount "$mp" 2>/dev/null; then echo "Unmounted $mp ($n)"; else echo "Could not unmount $mp ($n): in use"; fi; }; done \
+      < <(findmnt -rno TARGET -S "$n" 2>/dev/null | sort -r)
+    awk -v d="$n" '$1==d' /proc/swaps | grep -q . && swapoff "$n" && echo "Swap off: $n"
+    if [ -z "$keep" ] && [ "$t" = crypt ] && [[ "$(basename "$n")" == bitlk-* ]]; then
+      cryptsetup close "$(basename "$n")" && echo "Locked again: $n (unlock it inside Windows PE with manage-bde)"
+    fi
+  done < <(lsblk -rpno NAME,TYPE "$1" 2>/dev/null | tac)
+}
+
+# --- Auto-mount block (udev rule) and cleanup ----------------------------------------------------
+
+block_automount() {
+  local d; d="$(basename "$1")"
+  mkdir -p "${RULE%/*}"
+  {
+    echo "# Temporary, written by rescue-winpe-vm: hide $d from udisks and the desktop while a VM uses it."
+    echo "SUBSYSTEM==\"block\", KERNEL==\"$d\", ENV{UDISKS_IGNORE}=\"1\", ENV{UDISKS_AUTO}=\"0\""
+    if [[ "$d" =~ [0-9]$ ]]; then
+      echo "SUBSYSTEM==\"block\", KERNEL==\"${d}p[0-9]*\", ENV{UDISKS_IGNORE}=\"1\", ENV{UDISKS_AUTO}=\"0\""
+    else
+      echo "SUBSYSTEM==\"block\", KERNEL==\"${d}[0-9]*\", ENV{UDISKS_IGNORE}=\"1\", ENV{UDISKS_AUTO}=\"0\""
+    fi
+  } >"$RULE"
+  udev_refresh "$1"
+}
+udev_refresh() {
+  udevadm control --reload 2>/dev/null
+  udevadm trigger --action=change "$1" 2>/dev/null
+  local n; for n in $(disk_nodes "$1"); do udevadm trigger --action=change "$n" 2>/dev/null; done
+  udevadm settle --timeout=10 2>/dev/null
+}
+
+TMPD="" DISK="" QPID="" STOPS=0 FORCED=0 TERMED=0
+cleanup() {
+  if [ -n "$QPID" ] && kill -0 "$QPID" 2>/dev/null; then
+    stop_vm
+  fi
+  [ -n "$DISK" ] && { sync; blockdev --flushbufs "$DISK" 2>/dev/null; }
+  if [ -f "$RULE" ]; then
+    rm -f "$RULE"
+    [ -n "$DISK" ] && udev_refresh "$DISK"
+  fi
+  [ -n "$TMPD" ] && rm -rf "$TMPD"
+}
+qmp() {  # qmp <command>: send one QMP command to the running VM
+  python3 -I - "$TMPD/qmp.sock" "$1" <<'EOF' 2>/dev/null
+import json, socket, sys
+s = socket.socket(socket.AF_UNIX); s.settimeout(5); s.connect(sys.argv[1]); f = s.makefile("rw")
+f.readline()
+for c in ("qmp_capabilities", sys.argv[2]):
+    f.write(json.dumps({"execute": c}) + "\n"); f.flush()
+    while "return" not in (r := json.loads(f.readline())) and "error" not in r: pass
+EOF
+}
+stop_vm() {  # ask Windows PE to shut down (ACPI power button), then pull the plug after 30 s
+  FORCED=1
+  warn "Stopping the VM: asking Windows PE to shut down..."
+  qmp system_powerdown
+  for _ in $(seq 30); do kill -0 "$QPID" 2>/dev/null || return 0; sleep 1; done
+  warn "Windows PE did not shut down: switching the VM off."
+  kill "$QPID" 2>/dev/null
+  for _ in $(seq 10); do kill -0 "$QPID" 2>/dev/null || return 0; sleep 1; done
+  kill -9 "$QPID" 2>/dev/null
+}
+on_int() {
+  if [ -z "$QPID" ]; then exit 130; fi
+  STOPS=$((STOPS + 1))
+  if [ "$STOPS" -eq 1 ]; then
+    warn "The VM is still running. Shut down Windows PE from its Start menu (or type: wpeutil shutdown)."
+    warn "Press Ctrl+C again to stop it from here (Windows PE gets the power button, then the plug is pulled)."
+  else
+    stop_vm
+  fi
+}
+on_term() {  # TERM/HUP: stop the VM, then main() still syncs and writes the result before exiting
+  [ -z "$QPID" ] && exit 143
+  TERMED=1; stop_vm
+}
+
+help_text() {
+  cat <<'EOF'
+REPAIRING THE OFFLINE WINDOWS FROM WINDOWS PE
+=============================================
+The PC's Windows disk is attached to the VM. Its drive letter in Windows PE is usually NOT C:.
+
+1. Find the letters. In a Command Prompt in Windows PE:
+     diskpart
+     list volume          (the big NTFS volume is Windows; note its letter, e.g. D)
+     exit
+   Below, W: means the Windows volume and S: the Windows installer DVD (if attached).
+   If the volume is BitLocker-encrypted, unlock it first:
+     manage-bde -unlock W: -RecoveryPassword 111111-222222-...
+
+2. Check the file system first (fixes errors that make SFC and DISM fail):
+     chkdsk W: /f
+
+3. System File Checker, offline:
+     sfc /scannow /offbootdir=W:\ /offwindir=W:\Windows
+
+4. DISM, offline. First check the component store:
+     DISM /Image:W:\ /Cleanup-Image /ScanHealth
+   Repairing it (RestoreHealth) needs a SOURCE: on an offline Windows, DISM cannot download
+   files from Windows Update. Use a Windows installer ISO of the SAME version and edition
+   (e.g. Windows 11 24H2 Pro for a 24H2 Pro install), attached as the second DVD (S:).
+   See which version is installed:
+     DISM /Image:W:\ /Get-CurrentEdition
+   Find the index of the matching edition in the ISO:
+     DISM /Get-WimInfo /WimFile:S:\sources\install.wim
+   (Microsoft's ISOs often have install.esd instead: then use esd: and install.esd below.)
+   Then repair, with a scratch folder on the Windows disk (Windows PE's own drive is too small):
+     mkdir W:\Scratch
+     DISM /Image:W:\ /Cleanup-Image /RestoreHealth /Source:wim:S:\sources\install.wim:6 /LimitAccess /ScratchDir:W:\Scratch
+   (replace 6 with the index you found). If it still cannot find the files, the ISO is older
+   than the updates on the PC: download a current one from Microsoft.
+   Then run SFC (step 3) again.
+
+5. When finished, shut Windows PE down properly (Start menu > Shut down, or: wpeutil shutdown).
+   Do not just stop the VM: anything not yet written would be lost.
+
+Network: Windows PE gets internet through this Linux system (no Wi-Fi driver needed in PE).
+EOF
+}
+
+# --- Main ----------------------------------------------------------------------------------------
+
+main() {
+  need_root "$@"
+  local pe win dev disks fs check st fsu mp was ram cpus cache rc r2 ok=0 log rep extra=() out
+  exec 9>/run/rescue-winpe-vm.lock
+  flock -n 9 || die "Windows PE is already running in a VM (another copy of this tool). Shut that one down first."
+  rm -f "$RULE"   # left over only if a previous run was killed outright
+
+  say "Run Windows PE in a VM"
+  if ! out="$(virt_check)"; then
+    whiptail --title "Hardware virtualization is off" --msgbox "$out" 22 78
+    echo "$out"; exit 1
+  fi
+  ram="$(ram_plan)" || exit 1
+  if ! pgrep -x Xorg >/dev/null && ! pgrep -x Xwayland >/dev/null; then
+    die "The VM opens in a window: start the Rescue Linux desktop first (not the text-only boot)."
+  fi
+  [ -f "$OVMF_CODE" ] && command -v qemu-system-x86_64 >/dev/null || die "QEMU or OVMF is missing from this image."
+
+  pe="$(pick_iso "Which Windows PE ISO should the VM start?" -iname '*.iso' ! -iname 'rescue-linux-*' ! -iname 'Win1[01]*')" || {
+    whiptail --title "$RESCUE_TITLE" --msgbox "No Windows PE ISO found on the rescue stick.
+
+On the build PC, copy one with Prepare-RescueStick.ps1, for example:
+  .\\Prepare-RescueStick.ps1 -Drive E: -PhoenixIso <path to PhoenixPE.iso>" 12 78
+    exit 1; }
+
+  dev="$(pick_part "Which partition holds the Windows to repair? The WHOLE disk it is on is attached to the VM." 'ntfs|BitLocker')" || exit 1
+  disks="$(base_disks "$dev")"
+  [ "$(grep -c . <<<"$disks")" -eq 1 ] || die "$dev spans several disks (LVM/RAID in Linux): not supported."
+  DISK="$disks"
+  on_stick "$DISK" && die "$DISK is the rescue stick's own disk: it can never be attached to the VM."
+  [ "$(lsblk -dno TYPE "$DISK")" = disk ] || die "$DISK is not a whole disk."
+
+  trap cleanup EXIT
+  trap on_int INT
+  trap on_term TERM HUP
+
+  # 1. Unmount everything on the disk (an unlocked BitLocker drive stays unlocked for step 2).
+  say "Unmounting everything on $DISK ($(lsblk -dno SIZE,MODEL "$DISK" | xargs))..."
+  free_disk "$DISK" keep-unlocked
+
+  # 2. Hibernation and Fast Startup. A locked BitLocker drive cannot be checked.
+  fs="$(fstype "$dev")" check="$dev"
+  if [ "$fs" = BitLocker ]; then
+    check="/dev/mapper/bitlk-$(basename "$dev")"
+    [ -b "$check" ] || die "$dev is BitLocker-encrypted and locked, so hibernation and Fast Startup cannot be checked.
+Unlock it first with menu 3 > bitlocker, then run this tool again: it checks the drive, locks it
+again before the VM starts, and you unlock it inside Windows PE with manage-bde."
+  fi
+  st="$(ntfs_state "$check")"
+  case "$st" in
+    hibernated) die "Windows on $dev is HIBERNATED (or was shut down with Fast Startup). It keeps a saved
+session; if Windows PE changes the disk and Windows later resumes that session, the file system
+can be corrupted. Fix: start Windows and use Shift + Shut down (or Restart), or run the online
+script win-fast-startup-off (menu 7 > scripts), then try again." ;;
+    ok|dirty) ;;
+    *) die "The state of the NTFS file system on $dev could not be read ($st), so hibernation cannot be
+ruled out. Check the disk with menu 5 > health, or boot Windows PE from the Ventoy menu instead." ;;
+  esac
+  was=0; mountpoint -q "$RESCUE_MNT/$(basename "$check")" && was=1
+  mp="$(mount_part "$check" ro)" || die "Could not open $dev read-only to check Windows."
+  if ! is_windows_root "$mp"; then [ "$was" = 0 ] && umount "$mp"; die "$dev does not contain a Windows installation."; fi
+  fsu="$(fast_startup "$mp")"
+  rep="$(new_report winpe-vm.txt "$mp")"
+  [ "$was" = 0 ] && umount "$mp"
+  free_disk "$DISK"   # now also locks an unlocked BitLocker drive again
+  out="$(in_use "$DISK")"
+  [ -z "$out" ] || die "$DISK is still in use, so the VM will not start:
+$out
+Close any window or terminal open on it (or run: fuser -vm <mount point>) and try again."
+  case "$fsu" in
+    off) ;;
+    on) die "Fast Startup is ON in this Windows. With Fast Startup a normal shut-down leaves Windows
+half-hibernated; changes made from Windows PE can then be lost or corrupt the disk when Windows
+starts again. Fix: run the online script win-fast-startup-off (menu 7 > scripts), or in Windows:
+Control Panel > Power Options > Choose what the power buttons do > untick 'Turn on fast startup',
+then shut down with Shift + Shut down. Then try again." ;;
+    *) die "Could not read the Fast Startup setting from this Windows' registry, so it cannot be ruled out.
+Run the online script win-fast-startup-off (menu 7 > scripts), which sets it explicitly, then try again." ;;
+  esac
+  [ "$st" = dirty ] && warn "Windows was not shut down cleanly: run 'chkdsk W: /f' in Windows PE first (step 2 of the help)."
+
+  # 3. Optional Windows installer ISO as DISM source (read-only).
+  win="$(pick_iso "Also attach this Windows installer ISO as the DISM source (second DVD)? Esc = no." -iname 'Win1[01]*.iso')" || win=""
+
+  # 4. Help, confirmation.
+  whiptail --title "Run Windows PE in a VM" --scrolltext --yes-button "Start the VM" --no-button "Cancel" --yesno \
+"Disk attached (read-WRITE): $DISK $(lsblk -dno SIZE,MODEL "$DISK" | xargs)
+Windows PE: $(basename "$pe")
+DISM source: ${win:+$(basename "$win")}${win:-none}
+Memory for the VM: $ram MB. Network: through Linux (NAT).
+
+While the VM runs, Linux will not touch this disk. Shut Windows PE down properly when done.
+
+$(help_text)" 24 100 || exit 0
+
+  # 5. Block auto-mounting, recheck, start.
+  TMPD="$(mktemp -d /tmp/winpe-vm.XXXXXX)"
+  cp "$OVMF_VARS" "$TMPD/vars.fd"   # fresh UEFI settings each time: nothing carries over
+  block_automount "$DISK"
+  out="$(in_use "$DISK")"
+  [ -z "$out" ] || die "Something mounted $DISK again before the VM could start:
+$out"
+  if dd if="$DISK" of=/dev/null bs=4096 count=1 iflag=direct status=none 2>/dev/null; then cache=none; else cache=writethrough; fi
+  cpus=$(( $(nproc) - 1 )); [ "$cpus" -gt 4 ] && cpus=4; [ "$cpus" -lt 1 ] && cpus=1
+  # shellcheck disable=SC2054  # the commas belong to QEMU option values
+  [ -n "$win" ] && extra=(-drive "file=$win,format=raw,media=cdrom,readonly=on,if=none,id=src" -device ide-cd,drive=src,bus=ide.2)
+  log="${rep%.txt}-qemu.log"
+  { echo "Windows PE in a VM, $(date '+%Y-%m-%d %H:%M')"
+    echo "Disk: $DISK ($(lsblk -dno SIZE,MODEL "$DISK" | xargs)), cache=$cache; partition checked: $dev (NTFS $st, Fast Startup $fsu)"
+    echo "Windows PE: $pe"; echo "DISM source: ${win:-none}"; echo "VM: $ram MB, $cpus CPUs, $ACCEL"; echo
+    help_text; echo; } >"$rep"
+  say "Starting Windows PE (window opens shortly). This terminal waits until the VM is shut down."
+  help_text
+  setsid env DISPLAY="${DISPLAY:-:0}" XAUTHORITY="${XAUTHORITY:-/home/${SUDO_USER:-rescue}/.Xauthority}" \
+    qemu-system-x86_64 -name "Windows PE (Rescue USB) - $DISK" \
+    -machine "q35,accel=$ACCEL" -cpu "$([ "$ACCEL" = kvm ] && echo host || echo max)" -smp "$cpus" -m "$ram" \
+    -drive "if=pflash,format=raw,unit=0,readonly=on,file=$OVMF_CODE" \
+    -drive "if=pflash,format=raw,unit=1,file=$TMPD/vars.fd" \
+    -drive "file=$DISK,format=raw,if=none,id=windisk,cache=$cache" -device ide-hd,drive=windisk,bus=ide.0 \
+    -drive "file=$pe,format=raw,media=cdrom,readonly=on,if=none,id=pe" -device ide-cd,drive=pe,bus=ide.1,bootindex=0 \
+    "${extra[@]}" -boot strict=on \
+    -netdev user,id=net0 -device e1000e,netdev=net0 \
+    -device qemu-xhci -device usb-tablet -rtc base=localtime \
+    -display "${RESCUE_PEVM_DISPLAY:-gtk,window-close=off}" \
+    -qmp "unix:$TMPD/qmp.sock,server=on,wait=off" -qmp "unix:$TMPD/events.sock,server=on,wait=off" \
+    >"$log" 2>&1 </dev/null &
+  QPID=$!
+  # Record QEMU's events: a SHUTDOWN started by the guest is the only normal end.
+  python3 -I - "$TMPD/events.sock" "$TMPD/events.jsonl" <<'EOF' &
+import json, socket, sys, time
+for _ in range(100):
+    try:
+        s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); break
+    except OSError: time.sleep(0.2)
+else: sys.exit(0)
+f = s.makefile("rw"); f.readline()
+f.write(json.dumps({"execute": "qmp_capabilities"}) + "\n"); f.flush()
+with open(sys.argv[2], "a") as out:
+    for line in f:
+        if '"event"' in line: out.write(line); out.flush()
+EOF
+  while :; do   # a trapped Ctrl+C/TERM interrupts wait: keep waiting until QEMU is really gone
+    wait "$QPID"; rc=$?
+    if ! kill -0 "$QPID" 2>/dev/null; then
+      wait "$QPID" 2>/dev/null; r2=$?   # QEMU's own exit code if the interrupted wait did not collect it
+      [ "$r2" != 127 ] && rc=$r2
+      break
+    fi
+  done
+  QPID=""
+  wait 2>/dev/null   # the event logger ends with QEMU
+
+  # 6. Flush everything to the disk before saying anything is done.
+  say "VM ended. Writing everything to the disk (sync)..."
+  sync; blockdev --flushbufs "$DISK" 2>/dev/null; sync
+  blockdev --rereadpt "$DISK" 2>/dev/null || partx -u "$DISK" 2>/dev/null   # Linux re-reads partitions PE may have changed
+  if [ "$FORCED" = 0 ] && [ "$rc" = 0 ] && grep -q '"event": *"SHUTDOWN".*"guest": *true' "$TMPD/events.jsonl" 2>/dev/null; then
+    ok=1 out="Windows PE shut down normally. All its changes are written to $DISK."
+    say "$out"
+  else
+    out="The VM did NOT shut down normally (QEMU exit code $rc$([ "$FORCED" = 1 ] && echo ', stopped from this terminal'))."
+    out+=$'\n'"If Windows PE was writing to the disk at that moment, that change may be incomplete: start"
+    out+=$'\n'"the VM again and run 'chkdsk W: /f'. QEMU's messages: $log"
+    warn "$out"
+    tail -5 "$log" 2>/dev/null
+  fi
+  { echo "Result: $out"; echo "QEMU events:"; cat "$TMPD/events.jsonl" 2>/dev/null; } >>"$rep"
+  echo "Saved: $rep"
+  [ "$TERMED" = 1 ] && exit 143
+  [ "$ok" = 1 ] || exit 1
+}
+
+[[ "${BASH_SOURCE[0]}" == "$0" ]] && main "$@"

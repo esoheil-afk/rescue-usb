@@ -21,6 +21,7 @@ installs while they are offline.
 | BitLocker | Unlock with the recovery key (cryptsetup, dislocker fallback) | `rescue-bitlocker` |
 | Password | Clear, unlock, or make admin a local Windows account (chntpw); Linux `passwd` via chroot | `rescue-winpass`, `rescue-chroot` |
 | Registry | Offline registry editor (chntpw), hivex tools, RegRipper | `rescue-winpass --registry` |
+| Windows PE in a VM | Starts PhoenixPE from the stick in QEMU/KVM with the Windows disk attached, for SFC, DISM and chkdsk without a reboot | `rescue-winpe-vm` |
 | Windows Recovery: boot | Restore Windows UEFI boot files and the firmware entry | `rescue-winboot` |
 | Linux boot | Chroot with LUKS/RAID/LVM/ZFS/Btrfs handled, GRUB and initramfs rebuilt automatically | `rescue-chroot --repair-boot` |
 | Backup | User folders and browser profiles to an external disk; Clonezilla / partclone / fsarchiver images | `rescue-backup`, menu 5 |

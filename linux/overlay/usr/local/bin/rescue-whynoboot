@@ -127,13 +127,8 @@ done
 
 if [ -n "$mp" ]; then
   # 6. Fast Startup setting (the NTFS state above tells whether it is in effect now)
-  sys="$(ipath "$mp" 'Windows\System32\config\SYSTEM')"
-  if [ -n "$sys" ]; then
-    cur="$(hivexget "$sys" Select Current 2>/dev/null)"; cur="${cur:-1}"
-    hb="$(hivexget "$sys" "$(printf 'ControlSet%03d' "$cur")\\Control\\Session Manager\\Power" HiberbootEnabled 2>/dev/null)"
-    if [ "$hb" = 1 ]; then
-      note "Fast Startup is turned on. It is harmless on its own, but turning it off (menu 7 > scripts > win-fast-startup-off) makes repairs from this stick easier."
-    fi
+  if [ "$(fast_startup "$mp")" = on ]; then
+    note "Fast Startup is turned on. It is harmless on its own, but turning it off (menu 7 > scripts > win-fast-startup-off) makes repairs from this stick easier."
   fi
   [ -n "$(ipath "$mp" 'hiberfil.sys')" ] && [ "${state:-}" = ok ] && \
     note "hiberfil.sys exists, but Windows is not hibernated right now: nothing to do."
