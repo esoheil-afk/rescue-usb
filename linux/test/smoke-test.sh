@@ -41,6 +41,8 @@ for f in usr/local/bin/rescue usr/local/lib/rescue/common.sh usr/local/bin/rescu
          usr/bin/minisign usr/sbin/chntpw usr/bin/ddrescue usr/bin/testdisk usr/sbin/gparted usr/sbin/nwipe \
          usr/bin/hivexregedit usr/bin/dislocker usr/sbin/cryptsetup usr/bin/7z etc/rescue-version \
          etc/rescue/online-scripts.pub usr/local/bin/rescue-whynoboot usr/lib/casper/casper-md5check \
+         usr/local/bin/rescue-winpe-vm usr/bin/qemu-system-x86_64 usr/share/OVMF/OVMF_CODE_4M.fd \
+         usr/share/OVMF/OVMF_VARS_4M.fd \
          etc/systemd/system/multi-user.target.wants/rescue-stickcheck.service; do
   [[ "$ls" == *"squashfs-root/$f"$'\n'* ]] || fail "live system lacks /$f"
 done

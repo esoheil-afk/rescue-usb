@@ -90,7 +90,7 @@ BootCD PE is a separate project; this table is our reading of its public program
 | CrystalDiskMark, HD Tune | **Benchmark** (menu 6: read speed, never writes), GNOME Disks benchmark | ✅ |
 | Victoria, HDDScan | **Surface scan** (menu 5): reads every block, times it, reports slow and unreadable areas | 🆕 |
 | HDD Low Level Format Tool | **nwipe**, `hdparm` ATA secure erase, `nvme format` | ✅ |
-| CheckDisk GUI | **File system check** (menu 4) for Linux disks; `ntfsfix` for basic NTFS fixes | ➗ a full `chkdsk /f` needs Windows PE |
+| CheckDisk GUI | **File system check** (menu 4) for Linux disks; `ntfsfix` for basic NTFS fixes | ➗ a full `chkdsk /f` needs Windows PE: menu 3 > Windows PE in a VM runs it without a reboot |
 | Defraggler | not included | ❌ not useful from a rescue stick; SSDs should not be defragmented |
 | ImDisk RAM Disk, ImDisk Virtual Disk | Built into Linux: `/tmp` is in RAM; GNOME Disks and `losetup` attach disk images | ✅ |
 
@@ -181,7 +181,7 @@ BootCD PE is a separate project; this table is our reading of its public program
 | Task Manager, Process Explorer, RAMMap | **htop**, **btop**, iotop for the running rescue system | ✅ |
 | Process Monitor | not included | ❌ it watches a running Windows, which is not running here |
 | Services, Computer Management, Device Manager | Startup report (services of the offline Windows), lspci/lsusb, HardInfo2 | ➗ |
-| Dism++ | **Clean temp files** (online script) and Windows Update unstick | ➗ component store and Windows image repair need Windows PE |
+| Dism++ | **Clean temp files** (online script) and Windows Update unstick | ➗ component store and Windows image repair (DISM) need Windows PE: menu 3 > Windows PE in a VM |
 | Command Prompt, PowerShell, PowerShell ISE | **Terminal** (bash) | ➗ Windows commands need Windows PE |
 | Snipping Tool, Calculator | **Screenshot**, **Galculator** | ✅ |
 
@@ -203,5 +203,5 @@ These have no counterpart on Hiren's BootCD PE:
 | Job | Boot |
 |---|---|
 | Scan, clean, back up files, reset a password, unlock BitLocker, find the product key | Either; Rescue USB starts with less memory and keeps a report |
-| Repair Windows system files (SFC, DISM), a full `chkdsk /f`, run a Windows-only program | **Hiren's BootCD PE** (or another Windows PE) |
+| Repair Windows system files (SFC, DISM), a full `chkdsk /f`, run a Windows-only program | **Hiren's BootCD PE** (or another Windows PE); or, without rebooting, Rescue USB menu 3 > **Windows PE in a VM** (needs VT-x/AMD-V and about 6 GB of RAM) |
 | Repair a Linux install, test hardware with a report, get online on unusual Wi-Fi | **Rescue USB** |

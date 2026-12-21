@@ -139,7 +139,7 @@ section "Tools"
 missing=()
 for c in clamscan freshclam yara yarac chntpw dislocker cryptsetup hivexget hivexregedit reged ntfs-3g ntfsfix \
          testdisk photorec ddrescue clonezilla partclone.ntfs smartctl nvme nwipe gparted gnome-disks inxi lshw \
-         fsearch putty netdiscover speedtest-cli geany meld zenmap stress-ng memtester stressapptest s-tui sysbench fio glmark2 vkmark sensors falkon x11vnc nmtui rclone ansible osslsigncode 7z efibootmgr grub-install \
+         fsearch putty netdiscover speedtest-cli geany meld zenmap stress-ng memtester stressapptest s-tui sysbench fio glmark2 vkmark sensors falkon x11vnc nmtui rclone ansible osslsigncode 7z efibootmgr grub-install qemu-system-x86_64 \
          mdadm lvm zfs ncdu kubectl k9s helm kubectx kubens stern rustdesk conky; do
   command -v "$c" >/dev/null || missing+=("$c")
 done
@@ -147,6 +147,11 @@ done
 if [ ${#missing[@]} -eq 0 ]; then result PASS tools "All tools present"
 else result WARN tools "Missing: ${missing[*]}"; fi
 for m in hivex yara pefile; do python3 -c "import $m" 2>/dev/null || result FAIL tools "Python module $m does not load"; done
+# Hardware virtualization (VT-x / AMD-V), needed by "Run Windows PE in a VM" (rescue-winpe-vm).
+modprobe -q kvm_intel 2>/dev/null || modprobe -q kvm_amd 2>/dev/null
+if [ -c /dev/kvm ]; then result PASS virt "Hardware virtualization is on: Windows PE can run in a VM"
+elif grep -qw hypervisor /proc/cpuinfo; then result INFO virt "Running inside a VM without nested virtualization: Windows PE in a VM is not available"
+else result WARN virt "Hardware virtualization (VT-x / AMD-V) is off or missing: switch it on in the firmware settings to run Windows PE in a VM"; fi
 echo "Extras status:"; cat /opt/rescue-extras/STATUS.txt 2>/dev/null
 command -v kubectl >/dev/null && T kubectl version --client | head -1
 command -v helm >/dev/null && T helm version --short

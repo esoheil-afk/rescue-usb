@@ -81,12 +81,14 @@ menu_windows() {
       bsod      "Blue screen history: stop codes and likely causes" \
       drivers   "Back up installed drivers before a reinstall" \
       regbak    "Back up the registry to the stick" \
+      pevm      "Run Windows PE in a VM: SFC, DISM (no reboot)" \
       3>&1 1>&2 2>&3); do
     case $c in
       key) run rescue-winkey ;;
       bsod) run rescue-bsod ;;
       drivers) run rescue-driverexport ;;
       regbak) run rescue-regbackup ;;
+      pevm) run rescue-winpe-vm ;;
       whynoboot) run rescue-whynoboot ;;
       bitlocker) run rescue-bitlocker ;;
       password) run rescue-winpass ;;

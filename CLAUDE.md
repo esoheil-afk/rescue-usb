@@ -42,8 +42,8 @@ give Windows commands for PowerShell (not cmd syntax), and put steps in numbered
   [<Windows or Linux root>]` gives one folder per session, named after the PC. Never use `report_dir/..`.
 - Disks: `base_disks`, `same_disk`, `on_stick` in `common.sh` follow LVM/LUKS/RAID down to the real
   disks (`lsblk -r`: without it lsblk draws tree characters into the names). `esp_candidates`,
-  `smart_problems`, `ntfs_state` and `battery_health` are shared by winboot, diskhealth, whynoboot
-  and the self-test: reuse them rather than parse smartctl or sysfs again. Any tool that writes must refuse the stick, and warn or refuse when source and target share a disk.
+  `smart_problems`, `ntfs_state`, `fast_startup` and `battery_health` are shared by winboot, diskhealth,
+  whynoboot, winpe-vm and the self-test: reuse them rather than parse smartctl or sysfs again. Any tool that writes must refuse the stick, and warn or refuse when source and target share a disk.
 
 ## Rules and gotchas learned the hard way
 
@@ -71,10 +71,18 @@ give Windows commands for PowerShell (not cmd syntax), and put steps in numbered
   `/cdrom/md5sum.txt` after every boot in the background and writes `/run/casper-md5check.json`
   (`fsck.mode=skip` turns it off). The boot entry "Check this stick for errors" masks it and runs
   the same checker on tty2 (`rescue-stickcheck.service`, `rescue.checkstick` on the kernel line).
-- ISO size: 1,794,416,640 bytes on 14 Dec 2026 (branch build 49184598150, after the firmware,
-  headers, icon and apt-list trim; Notepad Next kept), about 353 MB under the 2 GiB asset cap.
+- ISO size: 1,805,877,248 bytes in release build-2026.12.14-8 (14 Dec 2026, after the firmware,
+  headers, icon and apt-list trim, with firmware-sof-signed; Notepad Next kept), about 342 MB under
+  the 2 GiB asset cap. With QEMU + OVMF for rescue-winpe-vm: 1,824,985,088 bytes (branch build
+  50726692201, 21 Dec 2026; +19.1 MB), about 323 MB under the cap.
   Before the trim: 2,128,435,200 bytes (build-2026.12.13-6). Check the size before adding anything; a
   bigger ISO gets split into parts the owner has to join.
+- **rescue-winpe-vm and OVMF boot order:** the Windows disk has no `bootindex`, only the PE CD
+  has `bootindex=0`, with `-boot strict=on` and a fresh copy of `OVMF_VARS_4M.fd` per run. Tested:
+  OVMF then never falls through to the Windows disk (it stops in its UEFI shell instead), so Windows
+  itself can never boot inside the VM. Use `ovmf-generic`, not `ovmf` (that pulls AMD SEV and Intel
+  TDX builds). The build deletes `qemu-system-i386`. Keep the safety order in `main()`: unmount all,
+  NTFS state, Fast Startup, udev hide rule, recheck nothing is mounted, then QEMU; sync before "done".
 - **Firmware and kernel are listed part by part** in `packages.list`: `linux-image-generic` (no
   headers) and `linux-firmware-minimal` plus the PC firmware packages, leaving out qualcomm-misc,
   mellanox-spectrum and marvell-prestera. Do not put back `linux-generic` or `linux-firmware`: they
@@ -140,6 +148,20 @@ Verified in GitHub Actions (branch build 49184598150, 14 Dec 2026): the trimmed 
 no package missing, ISO 1,794,416,640 bytes; smoke test with KVM: boot entries, key programs,
 Wi-Fi/Bluetooth firmware folders, index key, desktop target in 20 s; extras checksums all OK.
 Verified by the owner on a real laptop (Dec 2026): boots, Wi-Fi driver works, menu runs.
+Verified in the sandbox (rescue-winpe-vm, Dec 2026; TCG, no KVM; loop-device GPT disk with an ESP
+and an NTFS Windows tree; a test "PE" ISO running the UEFI shell; lsblk shimmed because the sandbox
+kernel has no partition tables): refusals for no PE ISO, a busy mount (lists the process), a
+hibernated NTFS, Fast Startup on, Fast Startup unknown, Windows on the stick's disk, each leaving no
+mount and no udev rule; `fast_startup` on real hives (ControlSet002 via Select\Current, on/off/missing);
+virt and RAM messages with faked cpuinfo/meminfo; a full run: udev hide rule present while QEMU runs,
+the disk opened read-write with O_DIRECT (cache=none), both ISOs opened read-only, the guest wrote a
+file to the disk's ESP and got a DHCP lease through NAT (10.0.2.15), guest shutdown reported as
+normal, rule removed, report saved; TERM, Ctrl+C twice and QEMU killed from outside: VM stopped
+(power button, then switched off after 30 s), sync, plain "did NOT shut down normally" message,
+exit code 1 or 143, rule and temp folder removed.
+Verified in GitHub Actions (branch build 50726692201, 21 Dec 2026): builds with QEMU/OVMF as
+must-haves, ISO 1,824,985,088 bytes; smoke test with KVM: the new tool, qemu-system-x86_64 and the
+OVMF files present, all other checks, desktop target in 20 s.
 
 Not yet verified anywhere: rescue-whynoboot on a real Windows disk (BitLocker-locked path,
 efibootmgr entries, hibernated/dirty NTFS, Fast Startup hive value), battery readings on real laptops,
@@ -154,7 +176,37 @@ hive parsing on a real Windows, `win-*` online scripts on a real Windows disk, r
 rescue-chroot, rescue-burnin and rescue-benchmark (tested only in a chroot without sensors, GPU or disk access), the 1.1 tools rescue-winkey, rescue-bsod, rescue-driverexport, rescue-regbackup, rescue-surfacescan (tested on fake Windows trees, generated crash dumps and an image file; the screen/keyboard test rendered on Xvfb), Prepare-RescueStick.ps1, the PhoenixPE add-ons in PEBakery,
 Brave on demand (`get_brave`, brave-browser-apt-release.s3.brave.com is blocked in the sandbox), Notepad Next
 (`get_notepadnext` in extras.sh: the AppImage asset name and `--appimage-extract` in the chroot were
-never run, because the sandbox cannot reach other GitHub projects; check BUILD-NOTES.txt and the ISO size after the first build).
+never run, because the sandbox cannot reach other GitHub projects; check BUILD-NOTES.txt and the ISO size after the first build),
+rescue-winpe-vm on real hardware (see the checklist below).
+
+## Hardware test checklist
+
+Ask the owner to try these on a real PC and send photos or the report. Tick them off in the
+verified list above once done.
+
+**Run Windows PE in a VM (`rescue-winpe-vm`)**, on a PC with VT-x/AMD-V and 6 GB RAM or more:
+
+1. Self-test shows "Hardware virtualization is on"; with it switched off in the firmware settings,
+   the tool shows the BIOS steps (Intel and AMD wording, "More tools > UEFI firmware settings").
+2. Real KVM: the VM starts in a window under the real XFCE desktop (QEMU run as root with
+   DISPLAY/XAUTHORITY), with the Ubuntu 26.04 QEMU version (tested only on QEMU 8.2).
+3. The real PhoenixPE ISO boots under OVMF (and whether it shows a "Press any key to boot from
+   CD" prompt that times out to the OVMF shell; the shell must never boot the Windows disk).
+4. Windows PE sees the disk on the AHCI controller and gets internet through the e1000e network card.
+5. `sfc /scannow /offbootdir=W:\ /offwindir=W:\Windows`, `DISM /Image:W:\ /Cleanup-Image /ScanHealth`,
+   and `/RestoreHealth` with a Windows 11 ISO attached as the second DVD, on a real Windows; `chkdsk W: /f`.
+6. Windows starts normally afterwards, and the report says "shut down normally".
+7. The tool refuses a hibernated Windows, and one with Fast Startup on (real hive), and the
+   online script win-fast-startup-off clears it.
+8. Desktop auto-mount stays off while the VM runs (udisks honours `UDISKS_IGNORE`; plug in another
+   USB disk to compare) and comes back afterwards; no partition of that disk shows in Thunar.
+9. BitLocker: unlock in menu 3 > BitLocker, the tool checks it and locks it again, then
+   `manage-bde -unlock W: -RecoveryPassword ...` works in PE.
+10. Stop paths: Ctrl+C twice sends the power button (does WinPE shut down on it?), and the VM is
+    switched off after 30 s if not.
+11. Real partition devices (`nvme0n1p3`, `sda2`): the udev rule names and the "only one disk" check
+    (the sandbox kernel has no partition tables, so lsblk was faked).
+12. The writethrough fallback, on a disk that refuses O_DIRECT (could not be triggered in the sandbox).
 
 ## Working with the owner
 

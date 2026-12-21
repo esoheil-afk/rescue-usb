@@ -122,6 +122,8 @@ stage_overlay() {
   # Downloaded package lists (about 35 MB in the ISO): apt-get update fetches fresh ones when a
   # tool is installed on the stick (extras.sh does that first).
   find "$CHROOT"/var/lib/apt/lists -maxdepth 1 -type f ! -name lock -delete
+  # 32-bit PC emulator from qemu-system-x86: rescue-winpe-vm only uses qemu-system-x86_64.
+  rm -f "$CHROOT"/usr/bin/qemu-system-i386
   echo "$VERSION" >"$CHROOT/etc/rescue-version"
   # Dark theme and icons (only if those packages made it in).
   local xs="$CHROOT/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml"

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Windows PE in a VM
+Comment=Start the PhoenixPE ISO from the stick in a virtual machine with this PC's Windows disk (SFC, DISM)
+Icon=computer
+Exec=rescue-term "Windows PE in a VM" rescue-winpe-vm
+Terminal=false
+Categories=System;X-Rescue;

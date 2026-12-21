@@ -16,5 +16,7 @@ clamav clamav-freshclam yara chntpw libhivex-bin libwin-hivex-perl python3-hivex
 dislocker cryptsetup efibootmgr minisign 7zip
 # Disks, recovery, backup
 gparted gddrescue testdisk rsync nwipe smartmontools lvm2 mdadm parted
+# Windows PE in a VM
+qemu-system-x86 ovmf-generic qemu-system-gui
 # Hardware tests and network
 stress-ng lm-sensors memtester inxi curl python3
