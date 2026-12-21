@@ -34,5 +34,8 @@ f1, f2, f3 = ImageFont.truetype(bold, 150), ImageFont.truetype(reg, 46), ImageFo
 tx = cx + r + 60
 d.text((tx, cy - 110), "RESCUE LINUX", font=f1, fill=(232, 236, 241, 255))
 d.text((tx + 6, cy + 60), "Scan  ·  Repair  ·  Recover  —  Windows and Linux", font=f2, fill=(135, 177, 104, 255))
-d.text((tx + 6, cy + 140), "Rescue Center: all tools in one window (icon on the left)    Self-test: send the report for fixes", font=f3, fill=(150, 160, 170, 255))
+hint = "Open the Rescue Center (icon on the left)   ·   Stuck? Run the Self-test"
+# xfdesktop zooms the picture to fill the screen: on a 16:10 screen the outer 128 px each side are cut off.
+assert tx + 6 + d.textlength(hint, font=f3) < W - (W - H * 16 / 10) / 2 - 20, "hint line too long for 16:10"
+d.text((tx + 6, cy + 140), hint, font=f3, fill=(150, 160, 170, 255))
 img.convert("RGB").save(sys.argv[1], optimize=True)
