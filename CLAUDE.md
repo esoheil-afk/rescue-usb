@@ -73,7 +73,8 @@ give Windows commands for PowerShell (not cmd syntax), and put steps in numbered
   the same checker on tty2 (`rescue-stickcheck.service`, `rescue.checkstick` on the kernel line).
 - ISO size: 1,805,877,248 bytes in release build-2026.12.14-8 (14 Dec 2026, after the firmware,
   headers, icon and apt-list trim, with firmware-sof-signed; Notepad Next kept), about 342 MB under
-  the 2 GiB asset cap. QEMU + OVMF for rescue-winpe-vm add about 20 MB (measured, not yet built).
+  the 2 GiB asset cap. With QEMU + OVMF for rescue-winpe-vm: 1,824,985,088 bytes (branch build
+  50726692201, 21 Dec 2026; +19.1 MB), about 323 MB under the cap.
   Before the trim: 2,128,435,200 bytes (build-2026.12.13-6). Check the size before adding anything; a
   bigger ISO gets split into parts the owner has to join.
 - **rescue-winpe-vm and OVMF boot order:** the Windows disk has no `bootindex`, only the PE CD
@@ -158,6 +159,9 @@ file to the disk's ESP and got a DHCP lease through NAT (10.0.2.15), guest shutd
 normal, rule removed, report saved; TERM, Ctrl+C twice and QEMU killed from outside: VM stopped
 (power button, then switched off after 30 s), sync, plain "did NOT shut down normally" message,
 exit code 1 or 143, rule and temp folder removed.
+Verified in GitHub Actions (branch build 50726692201, 21 Dec 2026): builds with QEMU/OVMF as
+must-haves, ISO 1,824,985,088 bytes; smoke test with KVM: the new tool, qemu-system-x86_64 and the
+OVMF files present, all other checks, desktop target in 20 s.
 
 Not yet verified anywhere: rescue-whynoboot on a real Windows disk (BitLocker-locked path,
 efibootmgr entries, hibernated/dirty NTFS, Fast Startup hive value), battery readings on real laptops,
@@ -203,7 +207,6 @@ verified list above once done.
 11. Real partition devices (`nvme0n1p3`, `sda2`): the udev rule names and the "only one disk" check
     (the sandbox kernel has no partition tables, so lsblk was faked).
 12. The writethrough fallback, on a disk that refuses O_DIRECT (could not be triggered in the sandbox).
-13. The ISO size after the build (expected about +20 MB) and the smoke test.
 
 ## Working with the owner
 
