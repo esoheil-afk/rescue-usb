@@ -81,6 +81,9 @@ give Windows commands for PowerShell (not cmd syntax), and put steps in numbered
   folder (`insmod all_video` only works in BIOS mode). GRUB script has no `&&`: a line with it is a
   syntax error that silently drops the whole block. The BIOS image needs `gfxmenu png font` in
   `--install-modules`. Test all three modes with `boot-test.sh` after any change.
+- **papirus-folders under sudo** (build.sh) looks up `$SUDO_USER` inside the image; on GitHub that is
+  `runner`, who does not exist there, and the script stops silently. build.sh unsets `SUDO_*` for it.
+  A build in the sandbox runs as root without sudo and does not show this.
 - **whiptail colours** come from `NEWT_COLORS` in `common.sh` (dark, green accent); only the 16
   console colour names work.
 - **casper 26.04 has no `integrity-check` boot option.** `casper-md5check.service` checks

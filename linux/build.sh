@@ -125,7 +125,10 @@ stage_overlay() {
   # Green folder icons (papirus-folders v1.14.0, MIT, kept in config/papirus-folders), and fresh icon
   # caches so the Rescue Center's own icon is found.
   cp "$HERE/config/papirus-folders/papirus-folders" "$CHROOT/tmp/papirus-folders"
-  chroot "$CHROOT" bash /tmp/papirus-folders -C green --theme Papirus-Dark || { echo "papirus-folders failed" >&2; exit 1; }
+  # Without the builder's SUDO_* variables: under sudo it looks up SUDO_USER (e.g. "runner" on GitHub)
+  # inside the image, finds no such user and stops with no message.
+  chroot "$CHROOT" env -u SUDO_USER -u SUDO_UID -u SUDO_GID -u SUDO_COMMAND HOME=/root \
+    bash /tmp/papirus-folders -C green --theme Papirus-Dark || { echo "papirus-folders failed" >&2; exit 1; }
   rm -f "$CHROOT/tmp/papirus-folders"
   for t in hicolor Papirus Papirus-Dark; do chroot "$CHROOT" gtk-update-icon-cache -f -q "/usr/share/icons/$t"; done
   # 32-bit PC emulator from qemu-system-x86: rescue-winpe-vm only uses qemu-system-x86_64.
