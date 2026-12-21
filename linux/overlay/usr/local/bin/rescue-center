@@ -11,6 +11,7 @@ holds no repair logic. Tiles are listed in /usr/local/lib/rescue/center-tiles.ts
 import os
 import subprocess
 import sys
+import threading
 
 import gi
 
@@ -167,17 +168,33 @@ class Center(Gtk.ApplicationWindow):
         main.pack_end(self.status, False, False, 0)
         root.pack_start(main, True, True, 0)
 
+        self.stick = None
+        threading.Thread(target=self.find_stick, daemon=True).start()
         self.connect("key-press-event", self.on_key)
         self.cats.select_row(self.cats.get_row_at_index(0))
         self.show_status()
 
+    def find_stick(self):
+        """Ask the same helper the tools use (as root: it may have to mount the stick's data partition)."""
+        try:
+            out = subprocess.run(["sudo", "-n", "bash", "-c", ". /usr/local/lib/rescue/common.sh; stick_dir"],
+                                 capture_output=True, text=True, timeout=60).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            out = read("/run/rescue-stick", "").strip()
+        self.stick = out
+        GLib.idle_add(self.show_status)
+
     def show_status(self, text=None):
         if text is None:
-            stick = read("/run/rescue-stick", "").strip()
-            where = f"Reports are saved on the stick: {GLib.markup_escape_text(stick)}/Rescue-Reports" if stick \
-                else "No rescue stick found: reports are kept in /var/tmp/rescue-reports until shutdown"
-            text = where + "   ·   Type to search, Enter starts the first match   ·   Text menu: under More"
+            if self.stick is None:
+                where = "Looking for the rescue stick…"
+            elif self.stick:
+                where = f"Reports go to {GLib.markup_escape_text(self.stick)}/Rescue-Reports"
+            else:
+                where = "No rescue stick found: reports stay in /var/tmp until shutdown"
+            text = where + "   ·   Type to search, Enter starts the first match"
         self.status.set_markup(text)
+        return False
 
     def refresh(self):
         q = self.search.get_text().strip().lower()
@@ -241,7 +258,7 @@ class Center(Gtk.ApplicationWindow):
             self.show_status(f"<span foreground='{ACCENT}'>Starting {GLib.markup_escape_text(t['title'])}…</span>")
         except OSError as e:
             self.show_status(f"Could not start {GLib.markup_escape_text(t['title'])}: {GLib.markup_escape_text(str(e))}")
-        GLib.timeout_add_seconds(4, lambda: self.show_status() and False)
+        GLib.timeout_add_seconds(4, self.show_status)
 
     def on_key(self, _w, ev):
         if ev.keyval == Gdk.KEY_Escape and self.search.get_text():
