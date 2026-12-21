@@ -121,8 +121,61 @@ rkhunter, unhide, lynis, Wireshark, nmap. Next, in priority order:
 - [x] Windows PE in a VM (`rescue-winpe-vm`, Dec 2026): SFC/DISM/chkdsk without a reboot. Needs the
   real-hardware checks in CLAUDE.md's hardware test checklist
 
-- [ ] Ventoy persistence file, so Wi-Fi passwords and settings survive a reboot
-- [ ] Graphical launcher (yad) alongside the text menu, for people who prefer clicking
+- [ ] Graphical launcher alongside the text menu: designed as the **Rescue Center** (GTK, branch
+  `claude/rescue-center`, PR #4), waiting for the owner's approval and hardware testing
 - [ ] "Send report" button: upload the self-test report as a GitHub Issue (needs a token; opt-in)
 - [ ] Keyboard layout and language picker at boot
 - [ ] Smaller "lite" ISO without Kubernetes and forensics tools, for 4 GB sticks
+
+## 5. After hardware testing (planned Dec 2026; do not build before the owner has tested release build-2026.12.21-10)
+
+**Design rule for every new tool:** fetch data live where it changes (update lists, vulnerability
+data, signatures) instead of baking it into the ISO, and keep the logic small enough that fixes can
+ship as signed online scripts (`scripts/`, minisign-checked) without a new ISO.
+
+### Reports
+
+- [ ] **HTML summary report per PC:** one page per session that combines the results of every tool
+  run (self-test, why-no-boot, disk health, scans, autoruns, ...), worst problems first. Dark and
+  readable on screen, with a print style that prints cleanly in black on white and can be saved as
+  PDF from the browser. Written next to the text reports in `Rescue-Reports/<date>-<PC>/`; the
+  existing text files stay the source.
+- [ ] **"Save report to..."** with three choices: the stick (default), another USB drive, or the PC's
+  own C:\ drive. Writing to C:\ is warned about and **blocked** when the disk is failing
+  (`smart_problems`), when Windows is hibernated or has Fast Startup on (`ntfs_state`,
+  `fast_startup`), or when the NTFS is dirty; it mounts read-write only for the copy.
+- [ ] **"Upload report"** to Google Drive or OneDrive with rclone (already on the stick), signed in
+  through the browser (rclone's own sign-in page); the sign-in token lives only in RAM unless
+  persistence is on, and is never written into the report.
+
+### Printing
+
+- [ ] Measure the size cost of CUPS with **driverless printing only** (IPP Everywhere / AirPrint,
+  `cups` + `cups-filters` + `ipp-usb`, no printer driver packages) and report it to the owner
+  before adding anything.
+
+### Persistence
+
+- [ ] **Ventoy persistence**: an optional 2 to 4 GB persistence file (Ventoy's `ventoy.json`
+  `persistence` plugin with a `casper-rw` image), so downloaded tools, Wi-Fi passwords and settings
+  survive reboots. `Prepare-RescueStick.ps1` offers to create it. Test that it works with Secure
+  Boot on (Ventoy's own Secure Boot path) and that the reports and self-test still find the stick.
+
+### New tools
+
+- [ ] **Network check-up** (`rescue-netcheck`): a guided tool built on nmap and the `vulners` NSE
+  script (needs internet: it looks up versions online). Rules: local subnet only by default; a
+  permission question before every scan ("only scan networks you own or may test"); only scripts in
+  nmap's **safe** category (no exploits, no brute force, no denial of service); a plain-English
+  report that says the findings are *possible* issues to check, not proof.
+- [ ] **"How out of date is this Windows?"** (`rescue-winupdates`): read the offline Windows build
+  number and UBR from the registry and the installed updates (CBS packages), then compare with
+  Microsoft's current release information (fetched live) and report how many months behind it is,
+  plus whether that Windows version is still supported.
+
+### Not planned: Tenable Nessus
+
+Nessus is not bundled and will not be: it is proprietary, every install needs a personal
+activation code, and the free tier (Nessus Essentials) is limited to 5 IP addresses (Nessus 10.11 and later; it
+was 16 before) and non-commercial use. The Network check-up above covers the rescue-stick use case with open-source
+tools.
