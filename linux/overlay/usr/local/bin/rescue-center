@@ -1,0 +1,288 @@
+#!/usr/bin/env python3
+"""Rescue Center: the graphical start window of Rescue Linux.
+
+Categories on the left, tiles on the right, a search box at the top. Every tile runs an entry of the
+text menu (rescue --run <menu> <entry>), so both menus always run the same commands; this window
+holds no repair logic. Tiles are listed in /usr/local/lib/rescue/center-tiles.tsv.
+
+  rescue-center            open the window (once; a second start brings the first one to the front)
+  rescue-center --check    list tiles whose icon the icon theme cannot find (exit 1 if any)
+"""
+import os
+import subprocess
+import sys
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
+
+TILES = "/usr/local/lib/rescue/center-tiles.tsv"
+CATEGORIES = [  # id, sidebar name, icon, heading under the title
+    ("start", "Start here", "go-home", "The usual first steps on a PC that has a problem"),
+    ("windows", "Windows", "distributor-logo-windows", "Repair an installed Windows that is not running"),
+    ("malware", "Viruses and malware", "security-high", "Scan an installed system for malware"),
+    ("disks", "Disks and files", "drive-harddisk", "Disk health, partitions, backups and lost files"),
+    ("linux", "Linux", "utilities-terminal", "Repair an installed Linux"),
+    ("hardware", "Hardware", "utilities-system-monitor", "Test the processor, memory, disks and screen"),
+    ("network", "Network and help", "network-wireless", "Get online, get remote help, download tools"),
+    ("more", "More", "preferences-system", "Other tools"),
+]
+PLAIN = {  # tiles with "-" as menu: commands run as the desktop user
+    "reports": ["rescue-open-reports"],
+    "toolkit": ["xfce4-terminal", "--geometry", "100x34", "--title", "Rescue Toolkit", "-x", "sudo", "rescue"],
+}
+ACCENT = "#77a95b"
+CSS = """
+window.rescue-center { background-color: #262a33; }
+.sidebar { background-color: #20232b; border-right: 1px solid #1a1d23; }
+.sidebar row { padding: 10px 14px; border-radius: 6px; margin: 2px 8px; color: #c9ced8; }
+.sidebar row:hover { background-color: #2c313b; }
+.sidebar row:selected, .sidebar row:selected:focus { background-color: #313b2f; color: #ffffff;
+  box-shadow: inset 3px 0 0 ACCENT; }
+.sidebar .brand { font-size: 17px; font-weight: bold; color: #e8ecf2; padding: 20px 22px 2px 22px; }
+.sidebar .version { color: #7d8594; font-size: 11px; padding: 0 22px 16px 22px; }
+.heading { font-size: 22px; font-weight: bold; color: #eef1f5; }
+.subheading { color: #8f97a6; }
+.tile { background-image: none; background-color: #2f343f; border: 1px solid #363c48; border-radius: 10px;
+  padding: 14px; box-shadow: none; text-shadow: none; }
+.tile:hover { background-color: #343b45; border-color: ACCENT; }
+.tile:active { background-color: #313b2f; }
+.tile:focus { border-color: ACCENT; }
+.tile .title { font-weight: bold; color: #eef1f5; font-size: 13.5px; }
+.tile .desc { color: #9aa2b1; font-size: 11.5px; }
+.tile .warn { color: #e0a36a; }
+entry.search { border-radius: 18px; padding: 6px 14px; min-width: 320px; background-color: #1f232b;
+  border: 1px solid #3a404c; color: #e8ecf2; }
+entry.search:focus { border-color: ACCENT; }
+.status { color: #8f97a6; padding: 8px 24px; border-top: 1px solid #1f232b; background-color: #23272f; }
+.status .ok { color: ACCENT; }
+""".replace("ACCENT", ACCENT)
+
+
+def load_tiles(path=TILES):
+    tiles = []
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            if not line.strip() or line.startswith("#"):
+                continue
+            cat, menu, entry, kind, icon, title, desc = line.rstrip("\n").split("\t")
+            tiles.append(dict(cat=cat, menu=menu, entry=entry, kind=kind, icon=icon, title=title, desc=desc))
+    return tiles
+
+
+def command(t):
+    """The command line a tile runs."""
+    if t["menu"] == "-":
+        return PLAIN[t["entry"]]
+    run = ["rescue", "--run", t["menu"], t["entry"]]
+    if t["kind"] == "term":
+        return ["rescue-term", t["title"]] + run
+    return ["sudo", "-n"] + run  # graphical: rescue starts the window itself (gui / gui_root)
+
+
+def check():
+    theme = Gtk.IconTheme.get_default()
+    missing = sorted({t["icon"] for t in load_tiles() if not theme.has_icon(t["icon"])})
+    missing += [c[2] for c in CATEGORIES if not theme.has_icon(c[2])]
+    for m in missing:
+        print("missing icon:", m)
+    print(f"{len(load_tiles())} tiles, {len(missing)} missing icons")
+    return 1 if missing else 0
+
+
+class Center(Gtk.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="Rescue Center")
+        self.get_style_context().add_class("rescue-center")
+        self.set_default_size(1120, 720)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        self.set_icon_name("rescue-center")
+        self.tiles = load_tiles()
+        self.busy = set()
+
+        root = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        self.add(root)
+
+        # Sidebar: name, version, categories.
+        side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        side.get_style_context().add_class("sidebar")
+        side.set_size_request(240, -1)
+        brand = Gtk.Label(label="Rescue Center", xalign=0)
+        brand.get_style_context().add_class("brand")
+        ver = Gtk.Label(label="Rescue Linux " + read("/etc/rescue-version", "").strip(), xalign=0)
+        ver.get_style_context().add_class("version")
+        side.pack_start(brand, False, False, 0)
+        side.pack_start(ver, False, False, 0)
+        self.cats = Gtk.ListBox()
+        self.cats.set_selection_mode(Gtk.SelectionMode.BROWSE)
+        for cid, name, icon, _ in CATEGORIES:
+            row = Gtk.ListBoxRow()
+            row.cid = cid
+            box = Gtk.Box(spacing=12)
+            box.pack_start(Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.LARGE_TOOLBAR), False, False, 0)
+            box.pack_start(Gtk.Label(label=name, xalign=0), True, True, 0)
+            row.add(box)
+            self.cats.add(row)
+        self.cats.connect("row-selected", lambda *_: self.refresh())
+        side.pack_start(self.cats, True, True, 0)
+        root.pack_start(side, False, False, 0)
+
+        # Main area: heading + search, tiles, status line.
+        main = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        top = Gtk.Box(spacing=12)
+        top.set_margin_start(28); top.set_margin_end(28); top.set_margin_top(22); top.set_margin_bottom(8)
+        heads = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        self.heading = Gtk.Label(xalign=0); self.heading.get_style_context().add_class("heading")
+        self.sub = Gtk.Label(xalign=0); self.sub.get_style_context().add_class("subheading")
+        heads.pack_start(self.heading, False, False, 0)
+        heads.pack_start(self.sub, False, False, 0)
+        top.pack_start(heads, True, True, 0)
+        self.search = Gtk.SearchEntry(placeholder_text="Search all tools")
+        self.search.get_style_context().add_class("search")
+        self.search.set_valign(Gtk.Align.CENTER)
+        self.search.connect("search-changed", lambda *_: self.refresh())
+        self.search.connect("activate", lambda *_: self.shown and self.launch(self.shown[0]))  # Enter: first match
+        top.pack_end(self.search, False, False, 0)
+        main.pack_start(top, False, False, 0)
+
+        self.flow = Gtk.FlowBox()
+        self.flow.set_selection_mode(Gtk.SelectionMode.NONE)
+        self.flow.set_homogeneous(True)
+        self.flow.set_min_children_per_line(3)
+        self.flow.set_max_children_per_line(5)
+        self.flow.set_row_spacing(14); self.flow.set_column_spacing(14)
+        self.flow.set_valign(Gtk.Align.START)
+        for m in ("start", "end", "top", "bottom"):
+            getattr(self.flow, "set_margin_" + m)(28 if m in ("start", "end") else 12)
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.add(self.flow)
+        main.pack_start(scroll, True, True, 0)
+
+        self.status = Gtk.Label(xalign=0, use_markup=True)
+        self.status.set_ellipsize(Pango.EllipsizeMode.END)
+        self.status.get_style_context().add_class("status")
+        main.pack_end(self.status, False, False, 0)
+        root.pack_start(main, True, True, 0)
+
+        self.connect("key-press-event", self.on_key)
+        self.cats.select_row(self.cats.get_row_at_index(0))
+        self.show_status()
+
+    def show_status(self, text=None):
+        if text is None:
+            stick = read("/run/rescue-stick", "").strip()
+            where = f"Reports are saved on the stick: {GLib.markup_escape_text(stick)}/Rescue-Reports" if stick \
+                else "No rescue stick found: reports are kept in /var/tmp/rescue-reports until shutdown"
+            text = where + "   ·   Type to search, Enter starts the first match   ·   Text menu: under More"
+        self.status.set_markup(text)
+
+    def refresh(self):
+        q = self.search.get_text().strip().lower()
+        for child in self.flow.get_children():
+            self.flow.remove(child)
+        if q:
+            seen, shown = set(), []
+            for t in self.tiles:
+                key = (t["menu"], t["entry"])
+                if key not in seen and all(w in (t["title"] + " " + t["desc"]).lower() for w in q.split()):
+                    seen.add(key); shown.append(t)
+            self.heading.set_text("Search")
+            self.sub.set_text(f"{len(shown)} tool{'s' if len(shown) != 1 else ''} match “{q}”" if shown
+                              else f"Nothing matches “{q}”. Try a shorter word.")
+        else:
+            row = self.cats.get_selected_row()
+            cid = row.cid if row else "start"
+            cat = next(c for c in CATEGORIES if c[0] == cid)
+            shown = [t for t in self.tiles if t["cat"] == cid]
+            self.heading.set_text(cat[1]); self.sub.set_text(cat[3])
+        self.shown = shown
+        for t in shown:
+            self.flow.add(self.tile(t))
+        self.flow.show_all()
+
+    def tile(self, t):
+        b = Gtk.Button()
+        b.get_style_context().add_class("tile")
+        b.set_relief(Gtk.ReliefStyle.NONE)
+        b.set_size_request(240, 92)
+        box = Gtk.Box(spacing=14); box.set_valign(Gtk.Align.CENTER)
+        img = Gtk.Image.new_from_icon_name(t["icon"], Gtk.IconSize.DIALOG)
+        img.set_pixel_size(48); img.set_valign(Gtk.Align.START)
+        box.pack_start(img, False, False, 0)
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        title = Gtk.Label(label=t["title"], xalign=0)
+        title.get_style_context().add_class("title")
+        title.set_line_wrap(True); title.set_max_width_chars(24)
+        desc = Gtk.Label(label=t["desc"], xalign=0)
+        desc.get_style_context().add_class("desc")
+        if "destroys" in t["desc"].lower():
+            desc.get_style_context().add_class("warn")
+        desc.set_line_wrap(True); desc.set_max_width_chars(24); desc.set_width_chars(24)
+        text.pack_start(title, False, False, 0)
+        text.pack_start(desc, False, False, 0)
+        box.pack_start(text, True, True, 0)
+        b.add(box)
+        b.set_tooltip_text(t["desc"])
+        b.connect("clicked", lambda *_: self.launch(t))
+        return b
+
+    def launch(self, t):
+        key = (t["menu"], t["entry"])
+        if key in self.busy:  # ignore double clicks while it starts
+            return
+        self.busy.add(key)
+        GLib.timeout_add_seconds(3, lambda: self.busy.discard(key))
+        try:
+            subprocess.Popen(command(t), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, start_new_session=True)
+            self.show_status(f"<span foreground='{ACCENT}'>Starting {GLib.markup_escape_text(t['title'])}…</span>")
+        except OSError as e:
+            self.show_status(f"Could not start {GLib.markup_escape_text(t['title'])}: {GLib.markup_escape_text(str(e))}")
+        GLib.timeout_add_seconds(4, lambda: self.show_status() and False)
+
+    def on_key(self, _w, ev):
+        if ev.keyval == Gdk.KEY_Escape and self.search.get_text():
+            self.search.set_text("")
+            return True
+        if not self.search.has_focus() and ev.string and ev.string.isprintable() and not ev.state & (
+                Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.MOD1_MASK):
+            self.search.grab_focus_without_selecting()
+            return self.search.handle_event(ev)  # type-to-search from anywhere in the window
+        return False
+
+
+def read(path, default):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return default
+
+
+class App(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id="org.rescue.Center", flags=Gio.ApplicationFlags.FLAGS_NONE)
+
+    def do_startup(self):
+        Gtk.Application.do_startup(self)
+        settings = Gtk.Settings.get_default()
+        settings.set_property("gtk-application-prefer-dark-theme", True)
+        css = Gtk.CssProvider()
+        css.load_from_data(CSS.encode())
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css,
+                                                 Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+    def do_activate(self):
+        win = self.get_active_window() or Center(self)
+        win.show_all()
+        win.present()
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--check"]:
+        sys.exit(check())
+    os.environ.setdefault("NO_AT_BRIDGE", "1")
+    sys.exit(App().run([sys.argv[0]]))

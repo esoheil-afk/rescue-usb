@@ -27,7 +27,14 @@ give Windows commands for PowerShell (not cmd syntax), and put steps in numbered
 ## How the pieces fit
 
 - `rescue` is the whiptail main menu (the "Rescue Toolkit"); every entry is also a standalone
-  `rescue-*` command. The toolkit opens at login via `session-setup.sh` (XDG autostart).
+  `rescue-*` command. Each submenu's entries live in an `act_<menu>` function, and
+  `rescue --run <menu> <entry>` runs one entry and returns.
+- `rescue-center` (Python + GTK 3, already in the image) is the graphical start window, opened at
+  login by `session-setup.sh` (XDG autostart); if it fails at once, the text menu opens instead. Its
+  tiles are listed in `usr/local/lib/rescue/center-tiles.tsv`, and each one runs `rescue --run`
+  (in `rescue-term` for terminal tools), so the two menus never run different commands. Add a tool
+  to the text menu first, then give it a tile; `linux/test/check-menus.sh` checks they agree, and the
+  smoke test checks every tile and app launcher has its icon.
 - The stick is found by the marker file `RESCUE-USB.tag` in its root (`report_dir` in `common.sh`).
   Reports go to `<stick>/Rescue-Reports/<date_HHMM>-<PC name>/` (one per session), else `/var/tmp/rescue-reports`.
 - `rescue-selftest` checks everything and writes `selftest.txt`: ask the owner for it first when
@@ -67,6 +74,15 @@ give Windows commands for PowerShell (not cmd syntax), and put steps in numbered
 - **Package checks under `pipefail`:** do not use `cmd | grep -q` (SIGPIPE makes it fail). Capture to
   a variable and test with `[[ =~ ]]`, as `build.sh` does.
 - **Shell scripts:** `bash -n` and `shellcheck -S warning` before committing.
+- **Boot menu theme** (`config/grub-theme`, images from `art/make-grub-theme.py`, fonts made by
+  `build.sh` from DejaVu): with Secure Boot on, Ubuntu's signed GRUB refuses font files ("prohibited
+  by secure boot policy"), so `grub.cfg` loads them only when `$lockdown` is not `y`; the theme then
+  uses GRUB's built-in font. The signed UEFI GRUB has gfxterm/gfxmenu/png built in but no module
+  folder (`insmod all_video` only works in BIOS mode). GRUB script has no `&&`: a line with it is a
+  syntax error that silently drops the whole block. The BIOS image needs `gfxmenu png font` in
+  `--install-modules`. Test all three modes with `boot-test.sh` after any change.
+- **whiptail colours** come from `NEWT_COLORS` in `common.sh` (dark, green accent); only the 16
+  console colour names work.
 - **casper 26.04 has no `integrity-check` boot option.** `casper-md5check.service` checks
   `/cdrom/md5sum.txt` after every boot in the background and writes `/run/casper-md5check.json`
   (`fsck.mode=skip` turns it off). The boot entry "Check this stick for errors" masks it and runs
@@ -104,9 +120,11 @@ give Windows commands for PowerShell (not cmd syntax), and put steps in numbered
 ## Testing
 
 - `linux/test/vm-selftest.sh <iso> <outdir>`: boots with Secure Boot plus a fake stick, opens
-  Falkon from the menu, runs the self-test, and pulls `Rescue-Reports` off the stick image. Read the
+  Falkon from the Rescue Center (type-to-search + Enter), runs the self-test, and pulls `Rescue-Reports` off the stick image. Read the
   screenshots in `<outdir>`. About 25 minutes without KVM.
 - `linux/test/boot-test.sh <iso> sb|uefi|bios <outdir> <seconds> [interval]`: boot screenshots only.
+- `linux/test/check-menus.sh`: every Rescue Center tile runs an entry the text menu has (and lists
+  text-menu entries with no tile). No ISO needed; the smoke test runs it too.
 - `linux/test/smoke-test.sh <iso> [minutes]`: pass/fail. El Torito entries, boot files, key programs
   in the squashfs (read in place, nothing mounted), then the ISO's kernel boots in QEMU to the
   graphical target on a serial console. It also reads `/etc/rescue/online-scripts.pub` out of the ISO
@@ -208,8 +226,30 @@ verified list above once done.
     (the sandbox kernel has no partition tables, so lsblk was faked).
 12. The writethrough fallback, on a disk that refuses O_DIRECT (could not be triggered in the sandbox).
 
+**Release build-2026.12.21-10** (21 Dec 2026, first release with rescue-winpe-vm; ISO 1,824,980,992
+bytes, SHA256 9638b86e9de4a0f5a598e6c63cdbbccc96c7f0be03833c40524be799856747cb, smoke test passed
+with KVM, desktop in 20 s): the owner tests the items above with this ISO.
+
+**Menu redesign (branch `claude/rescue-center`, not merged)**, once the look is approved:
+
+1. The Rescue Center opens by itself at login on a real PC (and the text menu opens instead if it
+   cannot start), at the PC's own screen size; tiles and text stay readable on a small laptop
+   screen (1366x768) and on a 4K screen with scaling.
+2. A terminal tile (e.g. Disk health) opens its terminal window and asks for no password; a window
+   tile (GParted, ClamTk, Notepad Next) opens without a terminal.
+3. Type-to-search and Enter; the mouse; Tab between tiles.
+4. The boot menu theme on real firmware, UEFI with Secure Boot (built-in font), UEFI without it and
+   BIOS/CSM (DejaVu fonts): logo, green bar, countdown; and through Ventoy (which starts the
+   ISO's own GRUB).
+5. Green folders in Thunar and on the desktop; no blank icons on the desktop or in the app menu.
+6. The dark whiptail colours on the real text console (boot menu > text console only), where the
+   console font and colours differ from a terminal window.
+
 ## Working with the owner
 
+- **Hold on main (since 21 Dec 2026):** no new features go into `main` until the owner has tested
+  release build-2026.12.21-10 on real hardware (hardware test checklist above). Work on branches; do not merge.
+  The menu redesign (branch `claude/rescue-center`) also waits for the owner's approval of the look.
 - Commits: plain, descriptive messages. GitHub `esoheil-afk/rescue-usb` is public.
 - Large files cannot be sent in chat above about 400 MiB: point the owner at GitHub Releases
   instead of splitting ISOs by hand.

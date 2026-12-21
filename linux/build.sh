@@ -122,6 +122,12 @@ stage_overlay() {
   # Downloaded package lists (about 35 MB in the ISO): apt-get update fetches fresh ones when a
   # tool is installed on the stick (extras.sh does that first).
   find "$CHROOT"/var/lib/apt/lists -maxdepth 1 -type f ! -name lock -delete
+  # Green folder icons (papirus-folders v1.14.0, MIT, kept in config/papirus-folders), and fresh icon
+  # caches so the Rescue Center's own icon is found.
+  cp "$HERE/config/papirus-folders/papirus-folders" "$CHROOT/tmp/papirus-folders"
+  chroot "$CHROOT" bash /tmp/papirus-folders -C green --theme Papirus-Dark || { echo "papirus-folders failed" >&2; exit 1; }
+  rm -f "$CHROOT/tmp/papirus-folders"
+  for t in hicolor Papirus Papirus-Dark; do chroot "$CHROOT" gtk-update-icon-cache -f -q "/usr/share/icons/$t"; done
   # 32-bit PC emulator from qemu-system-x86: rescue-winpe-vm only uses qemu-system-x86_64.
   rm -f "$CHROOT"/usr/bin/qemu-system-i386
   echo "$VERSION" >"$CHROOT/etc/rescue-version"
@@ -161,6 +167,19 @@ stage_iso() {
   log "iso"
   mkdir -p "$OUT"
   sed "s/@VERSION@/$VERSION/g" "$HERE/config/grub.cfg" >"$IMG/boot/grub/grub.cfg"
+  # Boot menu theme: images from config/grub-theme, fonts made from the image's DejaVu (only the
+  # characters a menu needs, to keep them small).
+  local th="$IMG/boot/grub/themes/rescue" ttf=/usr/share/fonts/truetype/dejavu
+  rm -rf "$th"; mkdir -p "$th"
+  cp "$HERE"/config/grub-theme/*.png "$th/"
+  sed "s/@VERSION@/$VERSION/g" "$HERE/config/grub-theme/theme.txt" >"$th/theme.txt"
+  local ranges="0x20-0x7E,0xA0-0x17F,0x2010-0x2027,0x2190-0x2193"
+  for f in "DejaVuSans 16 dejavu-sans-16" "DejaVuSans-Bold 16 dejavu-sans-bold-16" "DejaVuSans 12 dejavu-sans-12" \
+           "DejaVuSans 14 dejavu-sans-14" "DejaVuSansMono 14 dejavu-sans-mono-14"; do
+    set -- $f
+    chroot "$CHROOT" grub-mkfont -s "$2" -r "$ranges" -o "/tmp/$3.pf2" "$ttf/$1.ttf"
+    mv "$CHROOT/tmp/$3.pf2" "$th/"
+  done
   # UEFI: Ubuntu's signed shim + signed grub (the cd variant finds /boot/grub/grub.cfg on the ISO).
   cp "$CHROOT/usr/lib/shim/shimx64.efi.signed.latest" "$IMG/EFI/boot/bootx64.efi" 2>/dev/null \
     || cp "$CHROOT/usr/lib/shim/shimx64.efi.signed" "$IMG/EFI/boot/bootx64.efi"
@@ -176,7 +195,7 @@ stage_iso() {
   cp "$HERE/config/grub-bios-stub.cfg" "$CHROOT/tmp/biosbuild/stub.cfg"
   mount_chroot
   chroot "$CHROOT" grub-mkstandalone --format=i386-pc --output=/tmp/biosbuild/core.img \
-    --install-modules="linux16 linux normal iso9660 biosdisk memdisk search search_fs_file tar ls configfile test all_video gfxterm loopback chain echo halt reboot" \
+    --install-modules="linux16 linux normal iso9660 biosdisk memdisk search search_fs_file tar ls configfile test all_video gfxterm gfxmenu gfxterm_background png font loopback chain echo halt reboot" \
     --modules="linux16 linux normal iso9660 biosdisk search search_fs_file configfile test" --locales="" --fonts="" \
     "boot/grub/grub.cfg=/tmp/biosbuild/stub.cfg"
   cat "$CHROOT/usr/lib/grub/i386-pc/cdboot.img" "$CHROOT/tmp/biosbuild/core.img" >"$IMG/boot/grub/bios.img"

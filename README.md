@@ -70,8 +70,10 @@ stick without knowing Linux.** As far as we know, no other free rescue stick put
 | Text and code editing | **Notepad Next**, a free rebuild of Notepad++ with its look, tabs, syntax colours, regex search and replace, macros and encodings; Geany, Mousepad, Meld (compare), GHex (hex) |
 | Self-test | Checks the PC and the stick in one go and saves a report you can attach to a bug report |
 
-Everything sits behind one text menu (the **Rescue Toolkit**) and desktop icons, so you don't need to
-know Linux to use it.
+Everything sits behind one window, the **Rescue Center**: categories on the left, a big tile per
+tool with a one-line description, and a search box (type a few letters, press Enter). You don't need
+to know Linux to use it. The same tools are in the **Rescue Toolkit** text menu, which works without
+a desktop too (boot menu > text console only).
 
 ### Familiar jobs, free tools
 
@@ -136,7 +138,7 @@ the icon offers to fetch it (needs internet) or opens Geany instead.
    `rescue-linux-...iso`. Secure Boot can stay on. The first time on each PC with Secure Boot,
    Ventoy shows a blue "Verification failed" screen: choose **Enroll key from disk**, open
    `VTOYEFI`, pick `ENROLL_THIS_KEY_IN_MOKMANAGER.cer`, confirm, and reboot. This is a one-time step.
-4. The **Rescue Toolkit** opens by itself. Start with **T Self-test** to see what works on that PC.
+4. The **Rescue Center** opens by itself. Start with **Self-test** (first tile) to see what works on that PC.
 5. **Once online, update the virus signatures** (menu 2, Update). The ClamAV database (a few
    hundred MB) is not inside the ISO; it is saved on the stick and reused after that.
 

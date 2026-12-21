@@ -6,7 +6,7 @@ on **Ubuntu 26.04 LTS** (Linux kernel 7.0). It boots on any x64 PC, UEFI or BIOS
 Boot on (using Ubuntu's Microsoft-signed shim). It repairs and scans both **Windows and Linux**
 installs while they are offline.
 
-- **Desktop:** XFCE with auto-login. The **Rescue Toolkit** menu opens on its own, and each item is also a `rescue-*` command.
+- **Desktop:** XFCE with auto-login. The **Rescue Center** window opens on its own (dark, categories, tiles, search). Each tile runs an entry of the **Rescue Toolkit** text menu (`sudo rescue`), and each entry is also a `rescue-*` command.
 - **Drivers:** the kernel plus `linux-firmware` cover almost every wired, Wi-Fi and USB network adapter and phone USB tethering, with nothing to load by hand. The main gap is Broadcom BCM43xx Wi-Fi, which needs a proprietary driver.
 - **Rebuilding:** run one script, `build.sh`, whenever the tools go stale.
 
@@ -60,7 +60,10 @@ this ISO with `-LinuxIso <path>` (or just copy it onto the stick). If the tools 
 
 ## The desktop
 
-- **Desktop icons** for the common jobs: Rescue Toolkit (the full menu), Self-Test, Malware Scan,
+- **Look:** dark Arc-Dark theme, Papirus-Dark icons with green folders, a charcoal wallpaper with a
+  dark-green accent, and a matching dark boot menu (green highlight bar) and dark text menus.
+
+- **Desktop icons** for the common jobs: Rescue Center, Rescue Toolkit (the text menu), Self-Test, Malware Scan,
   Windows Startup Items, Windows Password, BitLocker Unlock, Disk Health, Rescue Reports, GParted,
   Disks, ClamTk, Falkon, network settings, terminal, Kubernetes shell. Each tool icon opens in its
   own terminal window and stays open until you press Enter.

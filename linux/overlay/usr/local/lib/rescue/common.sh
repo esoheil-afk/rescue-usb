@@ -3,6 +3,15 @@
 
 RESCUE_MNT=/mnt/rescue             # target partitions get mounted under here
 RESCUE_TITLE="Rescue Linux $(cat /etc/rescue-version 2>/dev/null)"
+# Dark whiptail dialogs with a green accent, to match the desktop (Arc-Dark) and the boot menu.
+# Only the 16 console colours exist here; a NEWT_COLORS already set by the user wins.
+: "${NEWT_COLORS:=root=lightgray,black roottext=green,black border=green,black window=lightgray,black
+shadow=black,black title=brightgreen,black button=black,green actbutton=black,brightgreen
+compactbutton=lightgray,black listbox=lightgray,black actlistbox=black,green sellistbox=lightgray,black
+actsellistbox=black,green checkbox=lightgray,black actcheckbox=black,green entry=white,black
+disentry=gray,black label=lightgray,black textbox=lightgray,black acttextbox=lightgray,black
+helpline=gray,black emptyscale=,gray fullscale=,green}"
+export NEWT_COLORS
 
 need_root() {
   if [ "$(id -u)" -ne 0 ]; then exec sudo -E "$0" "$@"; fi
