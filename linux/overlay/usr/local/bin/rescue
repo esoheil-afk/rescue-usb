@@ -15,6 +15,25 @@ net_status() {   # cached for 30 s: the check takes up to 16 s when offline
   if online; then echo online; else echo OFFLINE; fi | tee "$f"
 }
 
+act_network() {  # act_network <tag>: one entry of the network menu (also used by rescue --run)
+  case $1 in
+    wifi) nmtui; rm -f /run/rescue-netstatus ;;
+    status) run bash -c 'nmcli device status; echo; ip -br addr; echo; for i in /sys/class/net/*; do n=${i##*/}; [ "$n" = lo ] && continue; printf "%-12s driver: %s\n" "$n" "$(basename "$(readlink -f $i/device/driver 2>/dev/null)" 2>/dev/null)"; done' ;;
+    drivers) run rescue-netdrivers ;;
+    scan) run bash -c 'net=$(ip -4 route | awk "/^default/{print \$3; exit}"); [ -n "$net" ] || { echo "Not connected."; exit; }; echo "Scanning ${net%.*}.0/24 for 20 seconds..."; timeout 20 netdiscover -P -r "${net%.*}.0/24"' ;;
+    speed) run speedtest-cli --secure ;;
+    ssh) run bash -c 'echo "Set a password for user rescue:"; passwd rescue && systemctl start ssh && ip -br addr && echo "Connect with: ssh rescue@<address above>"' ;;
+    vnc) run sudo -u rescue bash -c 'echo "Set a VNC password:"; x11vnc -storepasswd ~/.vnc_pass && (DISPLAY=:0 x11vnc -display :0 -rfbauth ~/.vnc_pass -forever -shared -bg) && ip -br addr' ;;
+    rustdesk)
+      if ! command -v rustdesk >/dev/null; then
+        clear; online || { run echo "RustDesk needs internet. Connect first (Wi-Fi / wired above)."; return; }
+        say "Downloading RustDesk (about a minute)..."; rescue-get-extras rustdesk
+        command -v rustdesk >/dev/null || { pause; return; }
+      fi
+      gui rustdesk ;;
+    *) NOENTRY=1 ;;
+  esac
+}
 menu_network() {
   while c=$(wt --title "Network" --menu "Network: $(net_status)" 20 78 10 \
       wifi    "Connect Wi-Fi / wired / mobile (nmtui)" \
@@ -26,25 +45,23 @@ menu_network() {
       scan    "Devices on this network (netdiscover)" \
       speed   "Internet speed test (speedtest-cli)" \
       3>&1 1>&2 2>&3); do
-    case $c in
-      wifi) nmtui; rm -f /run/rescue-netstatus ;;
-      status) run bash -c 'nmcli device status; echo; ip -br addr; echo; for i in /sys/class/net/*; do n=${i##*/}; [ "$n" = lo ] && continue; printf "%-12s driver: %s\n" "$n" "$(basename "$(readlink -f $i/device/driver 2>/dev/null)" 2>/dev/null)"; done' ;;
-      drivers) run rescue-netdrivers ;;
-      scan) run bash -c 'net=$(ip -4 route | awk "/^default/{print \$3; exit}"); [ -n "$net" ] || { echo "Not connected."; exit; }; echo "Scanning ${net%.*}.0/24 for 20 seconds..."; timeout 20 netdiscover -P -r "${net%.*}.0/24"' ;;
-      speed) run speedtest-cli --secure ;;
-      ssh) run bash -c 'echo "Set a password for user rescue:"; passwd rescue && systemctl start ssh && ip -br addr && echo "Connect with: ssh rescue@<address above>"' ;;
-      vnc) run sudo -u rescue bash -c 'echo "Set a VNC password:"; x11vnc -storepasswd ~/.vnc_pass && (DISPLAY=:0 x11vnc -display :0 -rfbauth ~/.vnc_pass -forever -shared -bg) && ip -br addr' ;;
-      rustdesk)
-        if ! command -v rustdesk >/dev/null; then
-          clear; online || { run echo "RustDesk needs internet. Connect first (Wi-Fi / wired above)."; continue; }
-          say "Downloading RustDesk (about a minute)..."; rescue-get-extras rustdesk
-          command -v rustdesk >/dev/null || { pause; continue; }
-        fi
-        gui rustdesk ;;
-    esac
+    act_network "$c"
   done
 }
 
+act_malware() {  # act_malware <tag>: one entry of the malware menu (also used by rescue --run)
+  case $1 in
+    update) run rescue-scan --update ;;
+    quick) run rescue-scan --quick ;;
+    full) run rescue-scan --full ;;
+    restore) run rescue-scan --restore ;;
+    autoruns) run rescue-winautoruns ;;
+    linux) run rescue-linuxcheck ;;
+    hashes) run rescue-hashcheck ;;
+    clamtk) gui clamtk ;;
+    *) NOENTRY=1 ;;
+  esac
+}
 menu_malware() {
   while c=$(wt --title "Antivirus and malware" --menu "Scan an installed Windows or Linux system that is NOT running." 20 78 10 \
       update   "Update ClamAV signatures and YARA rules (needs network)" \
@@ -56,19 +73,26 @@ menu_malware() {
       hashes   "Look up startup files online by hash (VirusTotal / CIRCL)" \
       clamtk   "ClamTk (graphical ClamAV)" \
       3>&1 1>&2 2>&3); do
-    case $c in
-      update) run rescue-scan --update ;;
-      quick) run rescue-scan --quick ;;
-      full) run rescue-scan --full ;;
-      restore) run rescue-scan --restore ;;
-      autoruns) run rescue-winautoruns ;;
-      linux) run rescue-linuxcheck ;;
-      hashes) run rescue-hashcheck ;;
-      clamtk) gui clamtk ;;
-    esac
+    act_malware "$c"
   done
 }
 
+act_windows() {  # act_windows <tag>: one entry of the windows menu (also used by rescue --run)
+  case $1 in
+    key) run rescue-winkey ;;
+    bsod) run rescue-bsod ;;
+    drivers) run rescue-driverexport ;;
+    regbak) run rescue-regbackup ;;
+    pevm) run rescue-winpe-vm ;;
+    whynoboot) run rescue-whynoboot ;;
+    bitlocker) run rescue-bitlocker ;;
+    password) run rescue-winpass ;;
+    registry) run rescue-winpass --registry ;;
+    boot) run rescue-winboot ;;
+    backup) run rescue-backup --windows ;;
+    *) NOENTRY=1 ;;
+  esac
+}
 menu_windows() {
   while c=$(wt --title "Windows recovery" --menu "Tools for an installed Windows" 20 78 12 \
       whynoboot "Why won't Windows start? Read-only check" \
@@ -83,22 +107,20 @@ menu_windows() {
       regbak    "Back up the registry to the stick" \
       pevm      "Run Windows PE in a VM: SFC, DISM (no reboot)" \
       3>&1 1>&2 2>&3); do
-    case $c in
-      key) run rescue-winkey ;;
-      bsod) run rescue-bsod ;;
-      drivers) run rescue-driverexport ;;
-      regbak) run rescue-regbackup ;;
-      pevm) run rescue-winpe-vm ;;
-      whynoboot) run rescue-whynoboot ;;
-      bitlocker) run rescue-bitlocker ;;
-      password) run rescue-winpass ;;
-      registry) run rescue-winpass --registry ;;
-      boot) run rescue-winboot ;;
-      backup) run rescue-backup --windows ;;
-    esac
+    act_windows "$c"
   done
 }
 
+act_linux() {  # act_linux <tag>: one entry of the linux menu (also used by rescue --run)
+  case $1 in
+    chroot) run rescue-chroot ;;
+    grub) run rescue-chroot --repair-boot ;;
+    fsck) run rescue-fsck ;;
+    unlock) run rescue-chroot --unlock-only ;;
+    backup) run rescue-backup --linux ;;
+    *) NOENTRY=1 ;;
+  esac
+}
 menu_linux() {
   while c=$(wt --title "Linux recovery" --menu "Tools for an installed Linux" 20 78 10 \
       chroot  "Shell inside the installed system (GRUB, packages)" \
@@ -107,16 +129,35 @@ menu_linux() {
       unlock  "Unlock LUKS / assemble RAID / activate LVM" \
       backup  "Copy /home and /etc to another drive" \
       3>&1 1>&2 2>&3); do
-    case $c in
-      chroot) run rescue-chroot ;;
-      grub) run rescue-chroot --repair-boot ;;
-      fsck) run rescue-fsck ;;
-      unlock) run rescue-chroot --unlock-only ;;
-      backup) run rescue-backup --linux ;;
-    esac
+    act_linux "$c"
   done
 }
 
+act_disk() {  # act_disk <tag>: one entry of the disk menu (also used by rescue --run)
+  case $1 in
+    health) run rescue-diskhealth ;;
+    surface) run rescue-surfacescan ;;
+    find) gui fsearch ;;
+    gparted) gui_root gparted ;;
+    disks) gui gnome-disks ;;
+    clone) run clonezilla ;;
+    rescue) run rescue-ddrescue ;;
+    testdisk) run testdisk /log ;;
+    photorec) run photorec /log ;;
+    wipe) # nwipe itself only needs Space and Shift+S, so ask first. Never offer the rescue stick itself.
+          wt --title "Erase a disk" --defaultno --scrolltext --yes-button "Continue" --no-button "Cancel" --yesno \
+"nwipe ERASES EVERYTHING on the disks you select. There is no undo and no recovery afterwards.
+In nwipe: Space selects a disk, Shift+S starts, Ctrl+C quits without erasing.
+The rescue stick is left out of nwipe's list. Continue?
+
+Disks in this PC:
+$(lsblk -dpno NAME,SIZE,TYPE,MODEL 2>/dev/null | awk '$3 == "disk" && $1 !~ /zram/ { $3 = ""; print "  " $0 }')" 20 76 || return 0
+          ex="$(stick_disks | paste -sd, -)"
+          run nwipe ${ex:+--exclude="$ex"} ;;
+    usage) d=$(pick_part "Partition to analyse") && mp=$(mount_part "$d" ro) && ncdu -x "$mp" ;;
+    *) NOENTRY=1 ;;
+  esac
+}
 menu_disk() {
   while c=$(wt --title "Disks, backup, recovery" --menu "" 20 78 12 \
       health   "Disk health (SMART / NVMe) for all disks" \
@@ -131,24 +172,28 @@ menu_disk() {
       usage    "Disk usage (ncdu)" \
       find     "Find files by name, instantly (FSearch)" \
       3>&1 1>&2 2>&3); do
-    case $c in
-      health) run rescue-diskhealth ;;
-      surface) run rescue-surfacescan ;;
-      find) gui fsearch ;;
-      gparted) gui_root gparted ;;
-      disks) gui gnome-disks ;;
-      clone) run clonezilla ;;
-      rescue) run rescue-ddrescue ;;
-      testdisk) run testdisk /log ;;
-      photorec) run photorec /log ;;
-      wipe) # Never offer the rescue stick itself.
-            ex="$(stick_disks | paste -sd, -)"
-            run nwipe ${ex:+--exclude="$ex"} ;;
-      usage) d=$(pick_part "Partition to analyse") && mp=$(mount_part "$d" ro) && ncdu -x "$mp" ;;
-    esac
+    act_disk "$c"
   done
 }
 
+act_hw() {  # act_hw <tag>: one entry of the hw menu (also used by rescue --run)
+  case $1 in
+    summary) run inxi -Fxxz ;;
+    report) run bash -c 'source /usr/local/lib/rescue/common.sh; f=$(new_report hardware.txt); { inxi -Fxxz; echo; echo "Battery health:"; b=$(battery_health); [ -n "$b" ] || b="-1|no laptop battery"; awk -F"|" "{print \"  \" \$2 (\$1 > 40 ? \" (WORN OUT: over 40% wear)\" : \"\")}" <<<"$b"; echo; lshw -short; echo; dmidecode; } >"$f" 2>&1; echo "Saved $f"' ;;
+    sensors) run bash -c 'sensors-detect --auto >/dev/null 2>&1; sensors' ;;
+    burnin) run rescue-burnin ;;
+    bench) run rescue-benchmark ;;
+    stui) clear; s-tui ;;
+    # stress-ng runs in the background, where bash makes it ignore Ctrl+C: the traps stop it
+    # when watch is left with Ctrl+C or the window closes.
+    cpu) run bash -c 'stress-ng --cpu 0 --timeout 600s --metrics-brief & p=$!; trap "kill \$p 2>/dev/null" EXIT; trap "exit 130" INT TERM HUP; echo "Ctrl+C stops the test."; sleep 2; watch -n2 sensors' ;;
+    ram) run bash -c 'free -m; read -rp "MB to test (leave room for the system): " mb; memtester "${mb}M" 1' ;;
+    screen) rescue-screentest screen ;;
+    keys) rescue-screentest keyboard ;;
+    gui) if command -v hardinfo2 >/dev/null; then gui hardinfo2; else gui cpu-x; fi ;;
+    *) NOENTRY=1 ;;
+  esac
+}
 menu_hw() {
   while c=$(wt --title "Hardware and testing" --menu "" 20 78 12 \
       summary "System summary (inxi)" \
@@ -163,24 +208,26 @@ menu_hw() {
       screen  "Monitor test: dead pixels, backlight bleed" \
       keys    "Keyboard test: check every key" \
       3>&1 1>&2 2>&3); do
-    case $c in
-      summary) run inxi -Fxxz ;;
-      report) run bash -c 'source /usr/local/lib/rescue/common.sh; f=$(new_report hardware.txt); { inxi -Fxxz; echo; echo "Battery health:"; b=$(battery_health); [ -n "$b" ] || b="-1|no laptop battery"; awk -F"|" "{print \"  \" \$2 (\$1 > 40 ? \" (WORN OUT: over 40% wear)\" : \"\")}" <<<"$b"; echo; lshw -short; echo; dmidecode; } >"$f" 2>&1; echo "Saved $f"' ;;
-      sensors) run bash -c 'sensors-detect --auto >/dev/null 2>&1; sensors' ;;
-      burnin) run rescue-burnin ;;
-      bench) run rescue-benchmark ;;
-      stui) clear; s-tui ;;
-      # stress-ng runs in the background, where bash makes it ignore Ctrl+C: the traps stop it
-      # when watch is left with Ctrl+C or the window closes.
-      cpu) run bash -c 'stress-ng --cpu 0 --timeout 600s --metrics-brief & p=$!; trap "kill \$p 2>/dev/null" EXIT; trap "exit 130" INT TERM HUP; echo "Ctrl+C stops the test."; sleep 2; watch -n2 sensors' ;;
-      ram) run bash -c 'free -m; read -rp "MB to test (leave room for the system): " mb; memtester "${mb}M" 1' ;;
-      screen) rescue-screentest screen ;;
-      keys) rescue-screentest keyboard ;;
-      gui) if command -v hardinfo2 >/dev/null; then gui hardinfo2; else gui cpu-x; fi ;;
-    esac
+    act_hw "$c"
   done
 }
 
+act_online() {  # act_online <tag>: one entry of the online menu (also used by rescue --run)
+  case $1 in
+    scripts) run rescue-online ;;
+    extras) run rescue-get-extras ;;
+    browser) gui falkon ;;
+    brave)
+      if ! command -v brave-browser >/dev/null; then
+        clear; online || { run echo "Brave needs internet. Connect first (menu 1)."; return; }
+        say "Downloading Brave (about 120 MB, a minute or two)..."; rescue-get-extras brave
+        command -v brave-browser >/dev/null || { pause; return; }
+      fi
+      gui brave-browser ;;
+    netboot) wt --title netboot.xyz --msgbox "netboot.xyz loads a menu from the internet that boots dozens of other tools and installers (Clonezilla, GParted, SystemRescue, memtest, Linux installers...).\n\nTo use it: run 'Download/refresh extra tools' here once while online. That saves netboot.xyz.iso on the stick. Then reboot and pick it in the Ventoy menu.\n(If this image was built with it, it is also under 'More tools' in this image's boot menu.)\n\nNeeds a wired network (DHCP). Secure Boot must be off for it." 18 74 ;;
+    *) NOENTRY=1 ;;
+  esac
+}
 menu_online() {
   while c=$(wt --title "Online tools" --menu "Network: $(net_status)" 20 78 10 \
       scripts "Run a script from your online toolbox (hash-checked)" \
@@ -189,21 +236,31 @@ menu_online() {
       brave   "Brave browser (downloads on first use, ~120 MB)" \
       netboot "How to boot more tools from the internet (netboot.xyz)" \
       3>&1 1>&2 2>&3); do
-    case $c in
-      scripts) run rescue-online ;;
-      extras) run rescue-get-extras ;;
-      browser) gui falkon ;;
-      brave)
-        if ! command -v brave-browser >/dev/null; then
-          clear; online || { run echo "Brave needs internet. Connect first (menu 1)."; continue; }
-          say "Downloading Brave (about 120 MB, a minute or two)..."; rescue-get-extras brave
-          command -v brave-browser >/dev/null || { pause; continue; }
-        fi
-        gui brave-browser ;;
-      netboot) wt --title netboot.xyz --msgbox "netboot.xyz loads a menu from the internet that boots dozens of other tools and installers (Clonezilla, GParted, SystemRescue, memtest, Linux installers...).\n\nTo use it: run 'Download/refresh extra tools' here once while online. That saves netboot.xyz.iso on the stick. Then reboot and pick it in the Ventoy menu.\n(If this image was built with it, it is also under 'More tools' in this image's boot menu.)\n\nNeeds a wired network (DHCP). Secure Boot must be off for it." 18 74 ;;
-    esac
+    act_online "$c"
   done
 }
+
+act_main() {  # entries of the main menu that run a tool directly
+  case $1 in
+    8|detect) run rescue-detect ;;
+    T|selftest) clear; rescue-selftest; echo; [ -n "$ONESHOT" ] || pause ;;
+    E|editor) gui notepadnext ;;
+    9|k8s) clear; sudo -u rescue -i bash -c 'echo "kubectl, k9s, kubectx/kubens, stern, helm, ansible, ssh, rclone are available."; echo "Missing ones: rescue-get-extras (needs network). Put a kubeconfig in ~/.kube/config."; exec bash' ;;
+    *) NOENTRY=1 ;;
+  esac
+}
+
+# rescue --run <menu> <entry>: run one menu entry and return (the Rescue Center's tiles use this,
+# so both menus run exactly the same commands). Menus: main network malware windows linux disk hw online.
+if [ "${1:-}" = --run ]; then
+  [ $# -eq 3 ] && declare -F "act_$2" >/dev/null || die "usage: rescue --run <menu> <entry>"
+  ONESHOT=1
+  run() { "$@"; }   # no clear/pause: the window (rescue-term) waits for Enter itself
+  NOENTRY=""
+  "act_$2" "$3"; rc=$?
+  [ -n "$NOENTRY" ] && die "no entry '$3' in menu '$2'"
+  exit $rc
+fi
 
 while true; do
   c=$(wt --title "$RESCUE_TITLE" --menu "Network: $(net_status)   Reports go to: $(report_dir)" 24 80 15 \
@@ -223,10 +280,7 @@ while true; do
   case $c in
     1) menu_network ;; 2) menu_malware ;; 3) menu_windows ;; 4) menu_linux ;;
     5) menu_disk ;; 6) menu_hw ;; 7) menu_online ;;
-    8) run rescue-detect ;;
-    T) clear; rescue-selftest; echo; pause ;;
-    E) gui notepadnext ;;
-    9) clear; sudo -u rescue -i bash -c 'echo "kubectl, k9s, kubectx/kubens, stern, helm, ansible, ssh, rclone are available."; echo "Missing ones: rescue-get-extras (needs network). Put a kubeconfig in ~/.kube/config."; exec bash' ;;
     0) exit 0 ;;
+    *) act_main "$c" ;;
   esac
 done

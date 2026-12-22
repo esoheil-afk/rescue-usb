@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Rescue Center
+Comment=All rescue tools in one window: Windows and Linux repair, malware, disks, hardware, network
+Icon=rescue-center
+Exec=rescue-center
+Terminal=false
+Categories=System;X-Rescue;

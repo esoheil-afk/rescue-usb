@@ -2,7 +2,7 @@
 Type=Application
 Name=BitLocker Unlock
 Comment=Unlock a BitLocker drive with its recovery key
-Icon=drive-harddisk-encrypted
+Icon=dialog-password
 Exec=rescue-term "BitLocker" rescue-bitlocker
 Terminal=false
 Categories=System;X-Rescue;

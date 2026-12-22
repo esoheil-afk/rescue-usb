@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Rescue Toolkit
+Name=Rescue Toolkit (text menu)
 Comment=Malware scan, Windows and Linux repair, backup, disk and network tools
 Exec=xfce4-terminal --geometry 100x34 --title "Rescue Toolkit" -x sudo rescue
 Icon=applications-system

@@ -27,6 +27,20 @@ Tools to match Hiren's BootCD PE v2.0.0 (see [docs/HIRENS-COMPARISON.md](docs/HI
   BitLocker, the EFI partition and Windows boot files, firmware boot entries, disk health, an
   unclean or hibernated NTFS, stuck updates, recent blue screens and free space on C:, worst
   problem first, each with the menu tool that fixes it
+- **Rescue Center**, a new start window (`rescue-center`): dark, categories on the left, a big tile
+  with an icon and a one-line description for each tool, a search box (type, then Enter starts the
+  first match). It opens at login; the Rescue Toolkit text menu stays for the text console and as a
+  fallback, and opens from the Rescue Center (More > Text menu). Both run exactly the same commands.
+  Tools that can erase data (Erase a disk, Partition editor, Disks, Clone, Recover partitions) have
+  amber text; clicking one first asks "Are you sure?" in the Rescue Center and lists the PC's disks,
+  and Enter in the search box only selects them, never starts them
+- Erase a disk (nwipe) now asks before it opens, in both menus: nwipe itself starts with Shift+S
+  and no further question
+- A calmer desktop: six icons (Rescue Center, Self-test, Why won't Windows start?, Files, Reports,
+  Terminal) instead of about twenty; everything else is in the Rescue Center and the app menu
+- New look to match: dark boot menu with the logo and a green highlight bar (UEFI, Secure Boot and
+  BIOS), dark text menus with green accents, green folder icons, and a charcoal wallpaper with a
+  dark-green accent
 - **Run Windows PE in a VM** (menu 3, `rescue-winpe-vm`): starts the PhoenixPE ISO from the stick
   in a window (QEMU/KVM with UEFI) with the PC's Windows disk attached, so SFC, DISM and `chkdsk /f`
   run without rebooting. Internet goes through Linux, so Windows PE needs no Wi-Fi driver. A Windows

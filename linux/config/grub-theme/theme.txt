@@ -1,0 +1,72 @@
+# Rescue Linux boot menu theme (GRUB gfxmenu). Images: linux/art/make-grub-theme.py.
+# Fonts are made at build time from DejaVu (build.sh stage_iso). @VERSION@ is filled in by the build.
+title-text: ""
+desktop-image: "background.png"
+desktop-image-scale-method: "stretch"
+desktop-color: "#1c1f25"
+terminal-font: "DejaVu Sans Mono Regular 14"
+terminal-left: "10%"
+terminal-top: "10%"
+terminal-width: "80%"
+terminal-height: "80%"
+
++ image {
+  left = 50%-340
+  top = 7%
+  width = 680
+  height = 120
+  file = "logo.png"
+}
+
++ label {
+  left = 0
+  top = 7%+124
+  width = 100%
+  align = "center"
+  text = "Version @VERSION@"
+  font = "DejaVu Sans Regular 12"
+  color = "#8f97a6"
+}
+
++ boot_menu {
+  left = 16%
+  top = 29%
+  width = 68%
+  height = 52%
+  menu_pixmap_style = "menu_*.png"
+  item_font = "DejaVu Sans Regular 16"
+  item_color = "#c9ced8"
+  selected_item_font = "DejaVu Sans Bold 16"
+  selected_item_color = "#ffffff"
+  selected_item_pixmap_style = "select_*.png"
+  item_height = 34
+  item_padding = 14
+  item_spacing = 4
+  icon_width = 0
+  icon_height = 0
+  item_icon_space = 0
+  scrollbar = true
+  scrollbar_width = 6
+  scrollbar_thumb = "select_*.png"
+}
+
++ label {
+  id = "__timeout__"
+  left = 0
+  top = 84%
+  width = 100%
+  align = "center"
+  text = "Starting Rescue Linux in %d seconds"
+  font = "DejaVu Sans Regular 14"
+  color = "#87b158"
+}
+
++ label {
+  left = 0
+  top = 89%
+  width = 100%
+  align = "center"
+  text = "Arrow keys: choose     Enter: start     E: edit the start options     C: GRUB command line"
+  font = "DejaVu Sans Regular 12"
+  color = "#7d8594"
+}

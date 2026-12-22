@@ -40,7 +40,7 @@ ls="$(unsquashfs -o $((lba * 2048)) -l "$ISO" 2>/dev/null)"
 for f in usr/local/bin/rescue usr/local/lib/rescue/common.sh usr/local/bin/rescue-scan usr/bin/clamscan \
          usr/bin/minisign usr/sbin/chntpw usr/bin/ddrescue usr/bin/testdisk usr/sbin/gparted usr/sbin/nwipe \
          usr/bin/hivexregedit usr/bin/dislocker usr/sbin/cryptsetup usr/bin/7z etc/rescue-version \
-         etc/rescue/online-scripts.pub usr/local/bin/rescue-whynoboot usr/lib/casper/casper-md5check \
+         etc/rescue/online-scripts.pub usr/local/bin/rescue-whynoboot usr/local/bin/rescue-center usr/lib/casper/casper-md5check \
          usr/local/bin/rescue-winpe-vm usr/bin/qemu-system-x86_64 usr/share/OVMF/OVMF_CODE_4M.fd \
          usr/share/OVMF/OVMF_VARS_4M.fd \
          etc/systemd/system/multi-user.target.wants/rescue-stickcheck.service; do
@@ -65,6 +65,44 @@ if [ -s "$R/scripts/index.txt" ] && [ -s "$R/scripts/index.txt.minisig" ] && com
   pass "online-scripts key present; the repository's index verifies with it"
 else
   pass "online-scripts key present (index not checked: run from the repository with minisign installed)"
+fi
+
+# Boot menu theme files (config/grub-theme, fonts made by build.sh).
+for f in theme.txt background.png logo.png select_c.png menu_c.png dejavu-sans-16.pf2 dejavu-sans-mono-14.pf2; do
+  [[ "$lsiso" == *"'/boot/grub/themes/rescue/$f'"* ]] || fail "boot menu theme lacks /boot/grub/themes/rescue/$f"
+done
+pass "boot menu theme present"
+
+# No missing icons: every Rescue Center tile and every launcher in the app menu (the desktop icons
+# are copies of these) must name an icon the desktop can find: Papirus-Dark, Papirus, hicolor,
+# Adwaita or /usr/share/pixmaps, or an absolute path inside the image.
+icons="$(sed -nE 's#^squashfs-root/usr/share/icons/(Papirus|Papirus-Dark|hicolor|Adwaita)/[^/]+/[^/]+/([^/]+)\.(svg|png)$#\2#p;
+                  s#^squashfs-root/usr/share/pixmaps/([^/]+)\.(svg|png|xpm)$#\1#p' <<<"$ls" | sort -u)"
+has_icon() {  # a name, an absolute path, or a file name with extension in /usr/share/pixmaps
+  [[ "$1" == /* ]] && { [[ "$ls" == *"squashfs-root$1"$'\n'* ]]; return; }
+  [[ "$1" == *.* ]] && [[ "$ls" == *"squashfs-root/usr/share/pixmaps/$1"$'\n'* ]] && return 0
+  grep -qxF "$1" <<<"$icons"
+}
+unsquashfs -o $((lba * 2048)) -q -n -d "$T/apps" "$ISO" usr/share/applications usr/local/lib/rescue/center-tiles.tsv \
+  usr/local/bin/rescue-center >/dev/null 2>&1 || fail "could not read the app launchers from the ISO"
+missing=()
+for d in "$T"/apps/usr/share/applications/*.desktop; do
+  i="$(sed -n 's/^Icon=//p' "$d" | head -1)"
+  [ -n "$i" ] && ! has_icon "$i" && missing+=("$(basename "$d"): $i")
+done
+while IFS=$'\t' read -r cat _ _ _ i _; do
+  [[ -z "$cat" || "$cat" == \#* ]] && continue
+  has_icon "$i" || missing+=("Rescue Center tile: $i")
+done <"$T/apps/usr/local/lib/rescue/center-tiles.tsv"
+for i in $(sed -nE 's/^    \("[a-z]+", "[^"]+", "([^"]+)".*/\1/p' "$T/apps/usr/local/bin/rescue-center") rescue-center; do
+  has_icon "$i" || missing+=("Rescue Center sidebar: $i")
+done
+[ ${#missing[@]} -eq 0 ] || fail "icons not found: ${missing[*]}"
+pass "every launcher and Rescue Center tile has its icon ($(ls "$T"/apps/usr/share/applications/*.desktop | wc -l) launchers)"
+# Every tile runs an entry the text menu has (repository check, no ISO needed).
+if [ -x "$(dirname "$0")/check-menus.sh" ]; then
+  "$(dirname "$0")/check-menus.sh" >/dev/null || fail "Rescue Center tiles and text menu disagree: run linux/test/check-menus.sh"
+  pass "Rescue Center tiles match the text menu"
 fi
 
 # 3. Kernel boot to the graphical target
