@@ -12,6 +12,7 @@ note how they were tested. Suggestions welcome as GitHub Issues.
 - [ ] BitLocker unlock with a recovery key; password reset with chntpw on a test Windows
 - [ ] Online scripts (`scripts/win-*.sh`) on a test Windows disk
 - [ ] `Prepare-RescueStick.ps1` on a real stick; PhoenixPE add-ons in PEBakery
+- [ ] Windows PE in a VM (`rescue-winpe-vm`) on a real PC: the 12 checks in CLAUDE.md's hardware test checklist
 
 ## 2. Well-known utilities to add (Ubuntu packages unless noted)
 
