@@ -55,9 +55,10 @@ stick without knowing Linux.** As far as we know, no other free rescue stick put
 7. **Works alongside Windows PE, not against it.** SFC, DISM and `chkdsk /f` run without rebooting:
    **Windows PE in a VM** (menu 3) starts PhoenixPE, or another Windows PE ISO on the stick, in a
    QEMU/KVM window with the PC's Windows disk attached. It needs VT-x/AMD-V switched on in the BIOS,
-   about 6 GB of RAM, and a PhoenixPE ISO on the stick. If one of those is missing, boot Windows PE
-   directly from the same Ventoy stick (Hiren's or PhoenixPE sit next to Rescue Linux). Everything
-   else boots in seconds into Linux. *Not yet tested on real hardware.*
+   about 6 GB of RAM, and a Windows PE ISO on the stick (PhoenixPE; Hiren's BootCD PE should also work
+   but hasn't been tried). If one of those is missing, boot Windows PE directly from the same Ventoy
+   stick (Hiren's or PhoenixPE sit next to Rescue Linux). Everything else boots in seconds into
+   Linux. *Not yet tested on real hardware.*
 
 ## What it can do
 
