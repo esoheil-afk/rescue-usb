@@ -13,7 +13,7 @@ of a Windows PE image, it runs a full, current Linux.
 
 Free, no ads, no tracking, no paid version.
 
-- **Light.** The desktop uses about 0.7 GB of RAM after boot (measured in a VM) and the ISO is about 2 GB.
+- **Light.** The desktop uses about 0.7 GB of RAM after boot (measured in a VM) and the ISO is about 1.8 GB.
   No Windows PE licensing or driver injection to deal with.
 - **Keeps itself up to date.** GitHub rebuilds it on the 1st of every month from Ubuntu 26.04 LTS, so
   the kernel, drivers, scanners and tools are never years old.
@@ -52,8 +52,13 @@ stick without knowing Linux.** As far as we know, no other free rescue stick put
    security fixes and malware rules, and it boots with Secure Boot on.
 6. **A report for every job.** Malware scans, disk health, burn-in tests, benchmarks and hardware
    inventories are saved to the stick, ready to hand to the PC's owner.
-7. **Works alongside Windows PE, not against it.** It shares a Ventoy stick with Hiren's or PhoenixPE,
-   so SFC and DISM jobs go to Windows PE and everything else boots in seconds into Linux.
+7. **Works alongside Windows PE, not against it.** SFC, DISM and `chkdsk /f` run without rebooting:
+   **Windows PE in a VM** (menu 3) starts PhoenixPE, or another Windows PE ISO on the stick, in a
+   QEMU/KVM window with the PC's Windows disk attached. It needs VT-x/AMD-V switched on in the BIOS,
+   about 6 GB of RAM, and a Windows PE ISO on the stick (PhoenixPE; Hiren's BootCD PE should also work
+   but hasn't been tried). If one of those is missing, boot Windows PE directly from the same Ventoy
+   stick (Hiren's or PhoenixPE sit next to Rescue Linux). Everything else boots in seconds into
+   Linux. *Not yet tested on real hardware.*
 
 ## What it can do
 
@@ -94,7 +99,7 @@ caps, and all of them work on NTFS. **[Full list of 100+ tools →](docs/TOOLS.m
 | Victoria, HDDScan | **Surface scan** (read-only, slow and bad areas) |
 | Everything | **FSearch** |
 | Startup Repair (finding the cause) | **Why won't Windows start?** (menu 3): one read-only check, worst problem first |
-| SFC, DISM, chkdsk /f (needs Windows) | **Windows PE in a VM** (menu 3): PhoenixPE from the stick runs in a window, with the PC's Windows disk attached; no reboot |
+| SFC, DISM, chkdsk /f (needs Windows) | **Windows PE in a VM** (menu 3): PhoenixPE from the stick runs in a window, with the PC's Windows disk attached; no reboot (not yet tested on real hardware) |
 | ShowKeyPlus, BlueScreenView, Driver Backup | **Product key**, **Blue screen history**, **Driver backup** (menu 3) |
 | Notepad++ | **Notepad++ look-alike: Notepad Next** (same Scintilla engine and layout; opens text files by default) |
 | WinMerge, HxD, PuTTY | **Meld**, **GHex**, **PuTTY** |
