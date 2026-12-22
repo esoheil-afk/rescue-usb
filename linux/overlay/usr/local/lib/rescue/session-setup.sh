@@ -1,14 +1,23 @@
 #!/usr/bin/env bash
-# Runs at desktop login (XDG autostart): put launchers on the desktop, mark them trusted so XFCE
-# does not ask before opening them, start the polkit agent, and open the Rescue Toolkit.
+# Runs at desktop login (XDG autostart): put six launchers on the desktop, mark them trusted so XFCE
+# does not ask before opening them, start the polkit agent, and open the Rescue Center.
 desk="$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")"
 mkdir -p "$desk"
-for app in rescue-center rescue-toolkit rescue-selftest rescue-whynoboot rescue-malware rescue-autoruns rescue-winpass rescue-bitlocker rescue-diskhealth \
-           rescue-reports gparted org.gnome.DiskUtility clamtk org.kde.falkon nm-connection-editor xfce4-terminal rescue-k8s notepadnext; do
-  f="/usr/share/applications/$app.desktop"
+# Six launchers only; every other tool is in the Rescue Center and the app menu. Copied in reverse:
+# xfdesktop puts the newest file first, so the Rescue Center ends up at the top. "file:label".
+for app in xfce4-terminal:Terminal thunar:Files rescue-reports:Reports \
+           rescue-whynoboot:"Why won't Windows start?" rescue-selftest:Self-test rescue-center:"Rescue Center"; do
+  f="/usr/share/applications/${app%%:*}.desktop"
   [ -f "$f" ] || continue
-  cp -f "$f" "$desk/"
-  chmod +x "$desk/$app.desktop"
+  # Short label: replace the first Name= and drop translated names, which would win over it.
+  awk -v n="${app#*:}" '/^Name\[/ { next } /^Name=/ && !done { print "Name=" n; done = 1; next } { print }' "$f" \
+    >"$desk/${app%%:*}.desktop"
+  chmod +x "$desk/${app%%:*}.desktop"
+  sleep 0.1
+done
+# No Home, File System, Trash or drive icons on the desktop: Files (Thunar) shows them all.
+for k in show-home show-filesystem show-trash show-removable; do
+  xfconf-query -c xfce4-desktop -p "/desktop-icons/file-icons/$k" -n -t bool -s false 2>/dev/null
 done
 # Mark them trusted so XFCE does not show "Untrusted application launcher". The mark is stored by the
 # gvfs metadata service, which may not be up yet this early in the login: retry until it sticks.

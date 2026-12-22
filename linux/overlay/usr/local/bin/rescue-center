@@ -190,13 +190,15 @@ class Center(Gtk.ApplicationWindow):
 
     def show_status(self, text=None):
         if text is None:
+            # Short enough for a 1280-pixel screen; the full folder is in the tooltip.
             if self.stick is None:
-                where = "Looking for the rescue stick…"
+                where, full = "Looking for the rescue stick…", ""
             elif self.stick:
-                where = f"Reports go to {GLib.markup_escape_text(self.stick)}/Rescue-Reports"
+                where, full = "Reports are saved on the rescue stick", self.stick + "/Rescue-Reports"
             else:
-                where = "No rescue stick found: reports stay in /var/tmp until shutdown"
-            text = where + "   ·   Type to search, Enter starts the first match"
+                where, full = "No rescue stick: reports are kept until shutdown", "/var/tmp/rescue-reports"
+            text = where + "   ·   Type to search, Enter to start"
+            self.status.set_tooltip_text(full and "Reports folder: " + full)
         self.status.set_markup(text)
         return False
 
@@ -233,8 +235,8 @@ class Center(Gtk.ApplicationWindow):
         t = self.shown[0]
         if t["erase"]:
             self.buttons[0].grab_focus()
-            self.show_status(f"<span foreground='{AMBER}'>{GLib.markup_escape_text(t['title'])} can erase data, "
-                             "so Enter only selects it. Press Enter again or click it to continue.</span>")
+            self.show_status(f"<span foreground='{AMBER}'>{GLib.markup_escape_text(t['title'])} can erase data: "
+                             "press Enter again or click it to go on</span>")
             GLib.timeout_add_seconds(8, self.show_status)
             return
         self.launch(t)

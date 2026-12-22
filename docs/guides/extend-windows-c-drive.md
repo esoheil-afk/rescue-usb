@@ -18,7 +18,7 @@ partitions. GParted on the rescue stick can.
 
 ## Steps
 
-1. Boot the PC from the rescue stick and open **GParted** (desktop icon).
+1. Boot the PC from the rescue stick and open **GParted** (Rescue Center > Disks and files > Partition editor).
 2. Pick the Windows disk in the top-right drop-down. You'll see something like:
    `EFI | MSR | C: (ntfs) | Recovery (ntfs) | unallocated`
 3. **Move the Recovery partition to the end:** right-click it → **Resize/Move**, drag it all the

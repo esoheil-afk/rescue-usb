@@ -115,7 +115,7 @@ tabs, syntax colours for dozens of languages, find and replace with regular expr
 files, macros, bookmarks, a document map, and conversion between encodings and line endings
 (Windows CRLF / Unix LF).
 
-Open it from the desktop icon, from the Rescue Toolkit (entry **E**), or by double-clicking any text
+Open it from the Rescue Center (More > Text editor), from the Rescue Toolkit (entry **E**), or by double-clicking any text
 file. Notepad++ plugins are Windows-only and do not load. If a build could not download Notepad Next,
 the icon offers to fetch it (needs internet) or opens Geany instead.
 

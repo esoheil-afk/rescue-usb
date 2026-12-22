@@ -36,6 +36,8 @@ Tools to match Hiren's BootCD PE v2.0.0 (see [docs/HIRENS-COMPARISON.md](docs/HI
   and Enter in the search box only selects them, never starts them
 - Erase a disk (nwipe) now asks before it opens, in both menus: nwipe itself starts with Shift+S
   and no further question
+- A calmer desktop: six icons (Rescue Center, Self-test, Why won't Windows start?, Files, Reports,
+  Terminal) instead of about twenty; everything else is in the Rescue Center and the app menu
 - New look to match: dark boot menu with the logo and a green highlight bar (UEFI, Secure Boot and
   BIOS), dark text menus with green accents, green folder icons, and a charcoal wallpaper with a
   dark-green accent

@@ -249,7 +249,8 @@ with KVM, desktop in 20 s): the owner tests the items above with this ISO.
 4. The boot menu theme on real firmware, UEFI with Secure Boot (built-in font), UEFI without it and
    BIOS/CSM (DejaVu fonts): logo, green bar, countdown; and through Ventoy (which starts the
    ISO's own GRUB).
-5. Green folders in Thunar and on the desktop; no blank icons on the desktop or in the app menu.
+5. Green folders in Thunar; exactly six desktop icons (Rescue Center, Self-test, Why won't Windows
+   start?, Files, Reports, Terminal) with their short names; no blank icons in the app menu.
 6. The dark whiptail colours on the real text console (boot menu > text console only), where the
    console font and colours differ from a terminal window.
 

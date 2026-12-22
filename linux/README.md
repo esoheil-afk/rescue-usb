@@ -29,7 +29,7 @@ installs while they are offline.
 | Recovery | TestDisk, PhotoRec, foremost, scalpel, ext4magic, Sleuth Kit, Guymager | menu 5 |
 | Testing | Memtest86+ (boot menu), memtester, stress-ng, sensors, HardInfo2, CPU-X, inxi | menu 6 |
 | Network | NetworkManager (Wi-Fi/wired/mobile), Falkon browser, Brave (menu 7, downloads on first use), nmap, Wireshark, mtr, iperf3, FileZilla, rclone, SMB | menu 1 |
-| Text editing | Notepad Next (Notepad++ rebuild, fetched at build time; default for text files), Geany, Mousepad, Meld, GHex | menu E, desktop icon, `notepadnext` |
+| Text editing | Notepad Next (Notepad++ rebuild, fetched at build time; default for text files), Geany, Mousepad, Meld, GHex | menu E, Rescue Center, `notepadnext` |
 | Remote | SSH server, x11vnc screen sharing, Remmina RDP/VNC client, RustDesk (fetched online) | menu 1 |
 | Utility launcher from the web | netboot.xyz (boots dozens of tools from the internet): `rescue-get-extras` saves `netboot.xyz.iso` on the stick for the Ventoy menu. Plus **your own script toolbox** with SHA256 checking | `rescue-online`, menu 7 |
 | New: Kubernetes / cloud | kubectl, k9s, kubectx/kubens, stern, helm included in GitHub releases (`rescue-get-extras` fetches any that are missing); ansible, ssh, rclone | menu 9, `rescue-get-extras` |
@@ -63,10 +63,10 @@ this ISO with `-LinuxIso <path>` (or just copy it onto the stick). If the tools 
 - **Look:** dark Arc-Dark theme, Papirus-Dark icons with green folders, a charcoal wallpaper with a
   dark-green accent, and a matching dark boot menu (green highlight bar) and dark text menus.
 
-- **Desktop icons** for the common jobs: Rescue Center, Rescue Toolkit (the text menu), Self-Test, Malware Scan,
-  Windows Startup Items, Windows Password, BitLocker Unlock, Disk Health, Rescue Reports, GParted,
-  Disks, ClamTk, Falkon, network settings, terminal, Kubernetes shell. Each tool icon opens in its
-  own terminal window and stays open until you press Enter.
+- **Six desktop icons:** Rescue Center, Self-test, Why won't Windows start?, Files, Reports and
+  Terminal. Every other tool is in the Rescue Center and the app menu (Applications > System).
+  Drives and the rescue stick show in Files. Each tool opens in its own terminal window and stays
+  open until you press Enter.
 - **System info panel** at the top right (conky, like BGInfo on Hiren's): model, boot mode and
   Secure Boot, CPU and temperature, memory, each network card with its address and Wi-Fi network,
   internet status, and the disks.
